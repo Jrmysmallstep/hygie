@@ -9,7 +9,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **0.4.0**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **0.4.1**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -50,10 +50,12 @@ Hygie ne se connecte à aucune marque et ne demande aucun mot de passe. Elle lit
 
 | Source | Intégration nécessaire | Fournit |
 |---|---|---|
-| Montre Garmin | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect), depuis le Marketplace | Sommeil, récupération, cœur, stress, activité, séances |
-| Withings | [Withings](https://www.home-assistant.io/integrations/withings/), fournie avec Home Assistant | Poids, composition corporelle, tension, âge vasculaire |
+| **Garmin** (suffit seul) | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect), depuis le Marketplace | Sommeil, récupération, cœur, stress, activité, séances, et le poids saisi dans l'application Garmin |
+| **Withings** (facultatif) | [Withings](https://www.home-assistant.io/integrations/withings/), fournie avec Home Assistant | Poids, composition corporelle, tension, âge vasculaire |
 
-Une seule des deux suffit. **En cas de doublon, Garmin est prioritaire** (pas, sommeil, pouls), car une montre se porte en continu. Le poids vient de la balance.
+**Un compte Garmin suffit.** Si vous saisissez votre poids dans l'application Garmin Connect, ou si une balance Garmin l'envoie, Hygie le récupère aussi. Une pesée de plus de 14 jours reste affichée avec sa date, mais n'entre plus dans la tendance ni dans les rapports.
+
+**Avec les deux comptes**, Garmin est prioritaire pour les pas, le sommeil et le pouls, car une montre se porte en continu. Le poids et la composition corporelle viennent alors de Withings, ou de Garmin tant que Withings n'a aucune mesure.
 
 ## Installation
 
@@ -130,6 +132,13 @@ Garmin ne fournit pas le score de sommeil ni la VFC des jours passés : ces deux
 <summary><b>La carte n'apparaît pas ou reste ancienne après une mise à jour</b></summary>
 
 Redémarrez Home Assistant, puis rechargez la page. Dans l'application mobile : **Paramètres > Application compagnon > Dépannage > Réinitialiser le cache**.
+
+</details>
+
+<details>
+<summary><b>Je n'ai pas de balance connectée</b></summary>
+
+Saisissez votre poids dans l'application Garmin Connect : il apparaît dans le bloc **Corps** après la synchronisation.
 
 </details>
 

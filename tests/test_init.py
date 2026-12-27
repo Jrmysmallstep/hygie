@@ -292,3 +292,22 @@ def test_empty_day():
 
     assert parse_day(None) == {} == parse_day({"raw": None})
     assert parse_day({"raw": {"totalSteps": None}}) == {"events": []}
+
+
+async def test_garmin_alone_provides_a_recent_weight(hass, person, ai):
+    hass.states.async_set("sensor.garmin_connect_weight", 70.4, {
+        "unit_of_measurement": "kg", "measurement_time": dt_util.utcnow().isoformat()})
+    entry = await setup(hass, {**person, "withings": None}, reports=[], categories=["body"])
+    assert entry.runtime_data.data.sources["weight"] == "sensor.garmin_connect_weight"
+    entry.runtime_data.set_ai_enabled(True)
+    await entry.runtime_data.async_generate_now()
+    assert "70.4 kg" in ai[0]["instructions"]
+
+
+async def test_garmin_weight_is_kept_until_the_scale_has_one(hass, person):
+    hass.states.async_set("sensor.withings_u_weight_kg", "unknown")
+    entry = await setup(hass, person)
+    assert entry.runtime_data.data.sources["weight"] == "sensor.garmin_connect_weight"
+    hass.states.async_set("sensor.withings_u_weight_kg", 71.2)
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data.sources["weight"] == "sensor.withings_u_weight_kg"

@@ -11,8 +11,8 @@
         },
         "data_description": {
           "name": "Used to name the sensors and the card. Add Hygie once per person.",
-          "garmin_device": "Watch: sleep, recovery, heart, stress, activity and sessions. Choose this person’s “Garmin Connect” device.",
-          "withings_device": "Scale: weight, fat and muscle mass, which replace the weight stored in Garmin. Optional if you have a watch. Any device of the account works."
+          "garmin_device": "Enough on its own. Provides sleep, recovery, heart, stress, activity, sessions, and your weight if you enter it in the Garmin app.",
+          "withings_device": "Optional. Provides weight, body composition and blood pressure instead of Garmin’s. Any device of the account works."
         }
       },
       "reconfigure": {
@@ -23,8 +23,8 @@
         },
         "description": "A source left empty is no longer read. Your other settings are kept.",
         "data_description": {
-          "garmin_device": "Watch: sleep, recovery, heart, stress, activity and sessions. Choose this person’s “Garmin Connect” device.",
-          "withings_device": "Scale: weight, fat and muscle mass, which replace the weight stored in Garmin. Optional if you have a watch. Any device of the account works."
+          "garmin_device": "Enough on its own. Provides sleep, recovery, heart, stress, activity, sessions, and your weight if you enter it in the Garmin app.",
+          "withings_device": "Optional. Provides weight, body composition and blood pressure instead of Garmin’s. Any device of the account works."
         }
       }
     },

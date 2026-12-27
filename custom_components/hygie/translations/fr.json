@@ -11,8 +11,8 @@
         },
         "data_description": {
           "name": "Sert à nommer les capteurs et la carte. Ajoutez Hygie une fois par personne.",
-          "garmin_device": "Montre : sommeil, récupération, cœur, stress, activité et séances. Choisissez l’appareil « Garmin Connect » de cette personne.",
-          "withings_device": "Balance : poids, masse grasse et masse musculaire, qui remplacent le poids enregistré dans Garmin. Facultatif si vous avez une montre. N’importe quel appareil du compte convient."
+          "garmin_device": "Suffit seul. Fournit le sommeil, la récupération, le cœur, le stress, l’activité, les séances, et le poids s’il est saisi dans l’application Garmin.",
+          "withings_device": "Facultatif. Fournit le poids, la composition corporelle et la tension, à la place de ceux de Garmin. N’importe quel appareil du compte convient."
         }
       },
       "reconfigure": {
@@ -23,8 +23,8 @@
         },
         "description": "Une source laissée vide n’est plus lue. Le reste des réglages est conservé.",
         "data_description": {
-          "garmin_device": "Montre : sommeil, récupération, cœur, stress, activité et séances. Choisissez l’appareil « Garmin Connect » de cette personne.",
-          "withings_device": "Balance : poids, masse grasse et masse musculaire, qui remplacent le poids enregistré dans Garmin. Facultatif si vous avez une montre. N’importe quel appareil du compte convient."
+          "garmin_device": "Suffit seul. Fournit le sommeil, la récupération, le cœur, le stress, l’activité, les séances, et le poids s’il est saisi dans l’application Garmin.",
+          "withings_device": "Facultatif. Fournit le poids, la composition corporelle et la tension, à la place de ceux de Garmin. N’importe quel appareil du compte convient."
         }
       }
     },
