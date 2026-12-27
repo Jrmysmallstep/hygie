@@ -8,6 +8,11 @@
           "name": "Prénom",
           "garmin_device": "Compte Garmin Connect",
           "withings_device": "Compte Withings"
+        },
+        "data_description": {
+          "name": "Sert à nommer les capteurs et la carte. Ajoutez Hygie une fois par personne.",
+          "garmin_device": "Montre : sommeil, récupération, cœur, stress, activité et séances. Choisissez l’appareil « Garmin Connect » de cette personne.",
+          "withings_device": "Balance : poids, masse grasse et masse musculaire, qui remplacent le poids enregistré dans Garmin. Facultatif si vous avez une montre. N’importe quel appareil du compte convient."
         }
       },
       "reconfigure": {
@@ -15,6 +20,11 @@
         "data": {
           "garmin_device": "Compte Garmin Connect",
           "withings_device": "Compte Withings"
+        },
+        "description": "Une source laissée vide n’est plus lue. Le reste des réglages est conservé.",
+        "data_description": {
+          "garmin_device": "Montre : sommeil, récupération, cœur, stress, activité et séances. Choisissez l’appareil « Garmin Connect » de cette personne.",
+          "withings_device": "Balance : poids, masse grasse et masse musculaire, qui remplacent le poids enregistré dans Garmin. Facultatif si vous avez une montre. N’importe quel appareil du compte convient."
         }
       }
     },
@@ -41,7 +51,9 @@
         "data_description": {
           "ai_task_entity": "Vide : le modèle préféré de Home Assistant est utilisé.",
           "morning_time": "Le rapport attend la synchronisation de la nuit, pendant deux heures au plus.",
-          "notify_entity": "Le texte peut s’afficher sur l’écran verrouillé du téléphone."
+          "notify_entity": "Le texte peut s’afficher sur l’écran verrouillé du téléphone.",
+          "categories": "Décochez ce que l’IA ne doit pas recevoir. Le poids est décoché par défaut.",
+          "reports": "Vous pourrez aussi demander un rapport à tout moment avec le bouton « Rédiger un rapport »."
         }
       }
     }

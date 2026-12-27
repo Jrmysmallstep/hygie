@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "hygie"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONF_GARMIN_DEVICE = "garmin_device"

@@ -8,6 +8,11 @@
           "name": "First name",
           "garmin_device": "Garmin Connect account",
           "withings_device": "Withings account"
+        },
+        "data_description": {
+          "name": "Used to name the sensors and the card. Add Hygie once per person.",
+          "garmin_device": "Watch: sleep, recovery, heart, stress, activity and sessions. Choose this person’s “Garmin Connect” device.",
+          "withings_device": "Scale: weight, fat and muscle mass, which replace the weight stored in Garmin. Optional if you have a watch. Any device of the account works."
         }
       },
       "reconfigure": {
@@ -15,6 +20,11 @@
         "data": {
           "garmin_device": "Garmin Connect account",
           "withings_device": "Withings account"
+        },
+        "description": "A source left empty is no longer read. Your other settings are kept.",
+        "data_description": {
+          "garmin_device": "Watch: sleep, recovery, heart, stress, activity and sessions. Choose this person’s “Garmin Connect” device.",
+          "withings_device": "Scale: weight, fat and muscle mass, which replace the weight stored in Garmin. Optional if you have a watch. Any device of the account works."
         }
       }
     },
@@ -41,7 +51,9 @@
         "data_description": {
           "ai_task_entity": "Empty: Home Assistant’s preferred model is used.",
           "morning_time": "The report waits for last night’s sync, for up to two hours.",
-          "notify_entity": "The text may show on the phone’s lock screen."
+          "notify_entity": "The text may show on the phone’s lock screen.",
+          "categories": "Untick what the AI must not receive. Weight is unticked by default.",
+          "reports": "You can also ask for a report at any time with the “Write a report” button."
         }
       }
     }
