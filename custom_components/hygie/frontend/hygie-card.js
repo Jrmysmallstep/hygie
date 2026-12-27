@@ -1,6 +1,6 @@
-/* Carte Hygie 0.5.2 */
+/* Carte Hygie 0.5.3 */
 (() => {
-  const VERSION = '0.5.2';
+  const VERSION = '0.5.3';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['activite','Activité'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -31,12 +31,12 @@
   ha-card{display:block;container:card/inline-size;overflow:hidden;border-radius:var(--ha-card-border-radius,14px);background:color-mix(in srgb,var(--primary-background-color,#fff) 72%,transparent);backdrop-filter:blur(12px) saturate(1.15);-webkit-backdrop-filter:blur(12px) saturate(1.15)}
   ha-card.theme{background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:none;-webkit-backdrop-filter:none}
   section{container-type:inline-size;border-top:1px solid var(--line);min-width:0;break-inside:avoid}
-  section>.in{padding:13px 20px;display:grid;gap:10px;min-width:0}
+  section>.in{padding:18px 22px;display:grid;gap:14px;min-width:0}
   ha-card>section:first-child{border-top:0}
   .ins{display:flex;gap:8px;margin:-4px 0 0;font-size:14px;line-height:1.45;color:var(--fg2)}.ins ha-icon{--mdc-icon-size:16px;flex:none;margin-top:2px}
-  .h{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:750;letter-spacing:-.1px}
+  .h{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:750;letter-spacing:-.1px}
   .h ha-icon{--mdc-icon-size:20px;color:var(--fg2)}
-  .h .ic{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:color-mix(in srgb,var(--c) 34%,transparent)}.h .ic ha-icon{color:var(--fg)}
+  .h .ic{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--c) 34%,transparent)}.h .ic ha-icon{color:var(--fg)}
   .rings{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
   .ring{position:relative;cursor:pointer;display:grid;justify-items:center;gap:6px;font-size:13px;color:var(--fg2)}
   .ring svg{width:var(--w);height:var(--w);display:block}.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
@@ -44,8 +44,8 @@
   .ring .c{position:absolute;top:0;left:0;right:0;height:var(--w);display:grid;place-content:center;justify-items:center;color:var(--fg);font-weight:780;font-variant-numeric:tabular-nums;font-size:calc(var(--w) * .27);line-height:1}
   .ring .c small{font-size:12px;font-weight:500;color:var(--fg2);margin-top:5px}
   .h .r{margin-left:auto;font-size:13px;font-weight:600}
-  .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 32px;align-items:center;padding:0}
-  .say{display:grid;gap:12px;min-width:0}
+  .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 38px;align-items:center;padding:4px 0}
+  .say{display:grid;gap:18px;min-width:0}
   .big{cursor:pointer;display:grid;gap:9px}.big .n{font-size:66px;line-height:1;font-weight:780;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
   .big .n small{font-size:20px;font-weight:450;letter-spacing:0;color:var(--fg2)}
   .t{font-size:13px;color:var(--fg2)}
@@ -57,14 +57,14 @@
   .tags{display:flex;flex-wrap:wrap;gap:8px}
   .tag{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 12px;font-size:13px;background:color-mix(in srgb,var(--c) 24%,transparent);cursor:pointer}
   .tag b{font-weight:750}
-  .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px 16px}
-  .m{cursor:pointer;min-width:0;display:grid;gap:1px;align-content:start}
-  .m .v{font-size:20px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums}
+  .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 18px}
+  .m{cursor:pointer;min-width:0;display:grid;gap:3px;align-content:start}
+  .m .v{font-size:23px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums}
   .m .v small{font-size:13px;font-weight:500;color:var(--fg2)}
-  .m .v.txt{font-size:16px;line-height:1.5}
+  .m .v.txt{font-size:18px;line-height:1.5}
   .m .bar{height:5px;margin-top:4px}
   .tl{position:relative;margin-top:2px}
-  .tl .curve{height:50px;width:100%;display:block;margin-bottom:4px;overflow:visible}
+  .tl .curve{height:64px;width:100%;display:block;margin-bottom:4px;overflow:visible}
   .tl .chips{position:relative;height:36px}
   .tl .chip{position:absolute;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:9px;background:color-mix(in srgb,var(--c) 30%,transparent);font-size:12px;font-weight:700;white-space:nowrap}
   .tl .chip::after{content:"";position:absolute;left:50%;top:100%;height:8px;width:2px;background:var(--c)}
@@ -76,23 +76,23 @@
   .tl .hours{position:relative;height:18px;margin-top:6px;font-size:12px;color:var(--fg2)}.tl .hours span{position:absolute;transform:translateX(-50%)}.tl .hours span.end{transform:none;right:0;font-weight:700;color:var(--fg)}
 .us{display:grid;gap:7px}.us>div{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 92px;gap:12px;align-items:center;font-size:13px}.us .st{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--fg2)}.us .st ha-icon{--mdc-icon-size:16px}.us .off .st{color:var(--fg);font-weight:700}
   .us .rg{position:relative;height:8px;border-radius:8px;background:color-mix(in srgb,var(--fg) 9%,transparent)}.us .rg i{position:absolute;top:0;bottom:0;border-radius:8px;background:color-mix(in srgb,var(--calm) 75%,transparent)}.us .rg em{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;box-sizing:border-box;border-radius:50%;background:var(--fg);border:3px solid var(--primary-background-color,#fff)}
-  .nights{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.nights>div{display:grid;grid-template-rows:15px 72px 15px 16px;justify-items:center;font-size:11px;color:var(--fg2);font-variant-numeric:tabular-nums}.nights .z{position:relative;width:min(100%,46px)}.nights .z i{position:absolute;left:0;right:0;display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--fg);border-radius:7px;background:color-mix(in srgb,var(--wind) 62%,transparent)}.nights .on{color:var(--fg);font-weight:700}.nights .on .z i{background:var(--wind);color:#1b2536}.nights em{font-style:normal}
+  .nights{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.nights>div{display:grid;grid-template-rows:15px 96px 15px 18px;justify-items:center;font-size:11px;color:var(--fg2);font-variant-numeric:tabular-nums}.nights .z{position:relative;width:min(100%,46px)}.nights .z i{position:absolute;left:0;right:0;display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--fg);border-radius:7px;background:color-mix(in srgb,var(--wind) 62%,transparent)}.nights .on{color:var(--fg);font-weight:700}.nights .on .z i{background:var(--wind);color:#1b2536}.nights em{font-style:normal}
   .room{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.room th{font-weight:400;font-size:12px;color:var(--fg2)}.room td,.room th{padding:3px 0;text-align:right}.room :is(td,th):first-child{text-align:left}.room td:first-child::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}.room td b{font-weight:750}
-  .gr{display:grid;gap:5px;min-width:0}.gr .cap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--fg2)}.gr .cap b{color:var(--fg);font-weight:700}
-  .bars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:84px}
+  .gr{display:grid;gap:7px;min-width:0}.gr .cap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--fg2)}.gr .cap b{color:var(--fg);font-weight:700}
+  .bars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:104px}
   .bars div{display:grid;grid-template-rows:16px minmax(0,1fr) 18px;justify-items:center;font-size:11px;color:var(--fg2)}
   .bars div i{align-self:end;width:min(100%,46px);height:var(--h);min-height:3px;border-radius:6px 6px 3px 3px;background:color-mix(in srgb,var(--c) 62%,transparent)}
   .bars div.on i{background:var(--c)}.bars div.on{color:var(--fg);font-weight:700}
   .bars div span{font-variant-numeric:tabular-nums;white-space:nowrap}.bars div em{font-style:normal;align-self:end}
   .bars u{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--fg) 38%,transparent);bottom:calc(18px + (100% - 34px) * var(--g));pointer-events:none}
-  .line svg{width:100%;height:40px;display:block;overflow:visible;touch-action:pan-y}
+  .line svg{width:100%;height:58px;display:block;overflow:visible;touch-action:pan-y}
   .s{font-size:12px;color:var(--fg2)}
   .leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--fg2)}.leg b{color:var(--fg);font-weight:700}
   .leg span.nb::before{display:none}.leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}
   .row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
   .row ha-icon{--mdc-icon-size:21px;color:var(--fg2)}.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
   .row .e{text-align:right;font-variant-numeric:tabular-nums}
-  .rap{margin:0;font-size:14px;line-height:1.5;max-width:72ch;white-space:pre-line}
+  .rap{margin:0;font-size:15px;line-height:1.6;max-width:72ch;white-space:pre-line}
   svg.sp{width:100%;height:62px;display:block;overflow:visible}
   .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:center}
   .body .g{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -100,7 +100,7 @@
   [data-e]:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px;border-radius:6px}
   @container card (min-width:900px){.cols{columns:2;column-gap:0;column-rule:1px solid var(--line);border-top:1px solid var(--line)}.cols section{border-top:0}.rap{columns:auto;max-width:90ch}}
   @container card (min-width:1400px){.cols{columns:3}}
-  @container(max-width:560px){section>.in{padding:13px 14px}.us>div{grid-template-columns:minmax(0,164px) minmax(0,1fr) 88px;gap:8px}.hero{grid-template-columns:1fr;gap:14px}.hero>.ring{justify-self:center}.say{text-align:center}.rings,.tags{justify-content:center}.g{grid-template-columns:repeat(2,minmax(0,1fr))}.body{grid-template-columns:1fr;gap:16px}.phrase{font-size:19px}.wd{display:none!important}}`;
+  @container(max-width:560px){section>.in{padding:16px}.us>div{grid-template-columns:minmax(0,164px) minmax(0,1fr) 88px;gap:8px}.hero{grid-template-columns:1fr;gap:18px}.hero>.ring{justify-self:center}.say{text-align:center}.rings,.tags{justify-content:center}.g{grid-template-columns:repeat(2,minmax(0,1fr))}.body{grid-template-columns:1fr;gap:16px}.phrase{font-size:19px}.wd{display:none!important}}`;
 
   class HygieCard extends HTMLElement {
     constructor() { super(); this.attachShadow({mode:'open'}); this._hist = {}; this._sig = '';
@@ -161,7 +161,7 @@
       const d = this._days.filter(x => x[k] != null); if (d.length < 4) return '';
       const v = d.map(x => x[k]), lo = Math.min(...v), hi = Math.max(...v), t = d.map(x => +new Date(x.d + 'T12:00')), x = i => (t[i] - t[0]) / (t.at(-1) - t[0]) * 300, y = z => 50 - (z - lo) / (hi - lo || 1) * 42;
       const pts = v.map((z, i) => `${x(i).toFixed(1)},${y(z).toFixed(1)}`), day = s => new Date(s + 'T12:00').toLocaleDateString('fr-FR', {day:'numeric', month:'short'});
-      return `<div class="gr line" style="--c:var(--${color})"><div class="cap"><span>${label}, ${d.length > 21 ? '4 semaines' : `${d.length} jours`}</span><span data-cap="entre ${fmt(lo)} et ${fmt(hi)} ${unit}">entre <b>${fmt(lo)}</b> et <b>${fmt(hi)}</b> ${unit}</span></div><svg viewBox="0 0 300 58" preserveAspectRatio="none" role="img" aria-label="${label} : de ${fmt(v[0])} à ${fmt(v.at(-1))} ${unit}, entre ${fmt(lo)} et ${fmt(hi)}" data-line="${esc(JSON.stringify(d.map((z, i) => [Math.round(x(i)), `${day(z.d)} : ${fmt(z[k])} ${unit}`])))}"><polygon points="0,58 ${pts.join(' ')} 300,58" fill="var(--c)" opacity=".2"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div>`;
+      return `<div class="gr line" style="--c:var(--${color})"><div class="cap"><span>${label}, ${d.length > 21 ? '4 semaines' : `${d.length} jours`}</span><span data-cap="entre ${fmt(lo)} et ${fmt(hi)} ${unit}">entre <b>${fmt(lo)}</b> et <b>${fmt(hi)}</b> ${unit}</span></div><svg viewBox="0 0 300 58" preserveAspectRatio="none" role="img" aria-label="${label} : de ${fmt(v[0])} à ${fmt(v.at(-1))} ${unit}, entre ${fmt(lo)} et ${fmt(hi)}" data-line="${esc(JSON.stringify(d.map((z, i) => [Math.round(x(i)), `${day(z.d)} : ${fmt(z[k])} ${unit}`])))}"><polygon points="0,58 ${pts.join(' ')} 300,58" fill="var(--c)" opacity=".2"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><div class="cap"><span>${day(d[0].d)}</span><span>${day(d.at(-1).d)}</span></div></div>`;
     }
     _weeks(goal) {
       const w = {}; for (const x of this._days) if (x.intensity != null) { const d = new Date(x.d + 'T12:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); const k = this._iso(d); w[k] = (w[k] || 0) + x.intensity; }
