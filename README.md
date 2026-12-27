@@ -1,70 +1,151 @@
+![Hygie : votre santé et votre sport, réunis dans Home Assistant](docs/images/banniere.png)
+
 # Hygie
 
-**Votre santé et votre sport en un coup d'œil dans Home Assistant.** Hygie réunit les mesures de votre montre et de votre balance, propose un niveau d'effort pour la journée et peut faire rédiger un rapport par une IA, si vous le souhaitez.
+[![Validation](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml/badge.svg)](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-2f6f73)](LICENSE)
 
-Version **0.3.0**, première version de test. Projet communautaire, sans lien avec Garmin, Withings ou Home Assistant.
+Hygie réunit les mesures de votre montre et de votre balance dans une seule carte, vous dit quel effort est raisonnable aujourd'hui et pourquoi, et peut faire rédiger un rapport par une IA si vous le souhaitez.
 
-## Sources
+**[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
+
+> Version **0.4.0**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+
+## Ce que vous voyez
+
+| Bloc | Contenu |
+|---|---|
+| **Forme du jour** | Body Battery, préparation, sommeil et pas en anneaux, avec l'effort conseillé et ses raisons |
+| **Ma journée** | Frise des dernières 24 heures : sommeil, séances, récupération, stress et leur effet sur la Body Battery |
+| **Rapport** | Le texte de l'IA, si vous l'activez |
+| **Activité** | Pas, distance, étages, calories, minutes intensives par semaine |
+| **Cœur et oxygène** | Pouls, oxymètre, respiration, tension, âge vasculaire |
+| **Sommeil** | Score, durée, horaires, phases, 7 dernières nuits |
+| **Stress** | Répartition du jour et tendance sur 4 semaines |
+| **Entraînement** | Statut, VFC, VO₂ max, âge physique, charge et équilibre de charge |
+| **Corps** | Poids, masse grasse et musculaire, évolution sur 30 jours |
+| **Dernières séances** | Durée, distance et pouls moyen |
+
+Un bloc sans donnée disparaît : la carte s'adapte à votre matériel.
+
+![Frise de la journée](docs/images/journee.png)
+
+<table>
+<tr>
+<td width="68%"><img src="docs/images/sombre.png" alt="La carte en thème sombre sur ordinateur"></td>
+<td width="32%"><img src="docs/images/mobile.png" alt="La carte sur téléphone"></td>
+</tr>
+</table>
+
+<details>
+<summary><b>Voir la carte entière sur ordinateur</b></summary>
+
+![La carte entière](docs/images/ordinateur.png)
+
+</details>
+
+## Matériel et sources
 
 Hygie ne se connecte à aucune marque et ne demande aucun mot de passe. Elle lit les capteurs d'intégrations déjà installées :
 
-| Source | Intégration nécessaire |
-|---|---|
-| Montre Garmin | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect), depuis le Marketplace |
-| Balance Withings | [Withings](https://www.home-assistant.io/integrations/withings/), fournie avec Home Assistant |
+| Source | Intégration nécessaire | Fournit |
+|---|---|---|
+| Montre Garmin | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect), depuis le Marketplace | Sommeil, récupération, cœur, stress, activité, séances |
+| Withings | [Withings](https://www.home-assistant.io/integrations/withings/), fournie avec Home Assistant | Poids, composition corporelle, tension, âge vasculaire |
 
-Une seule des deux suffit. En cas de doublon, **Garmin est prioritaire** (pas, sommeil, pouls), car une montre se porte en continu. Withings fournit le poids, la composition corporelle, la tension, l'âge vasculaire et la vitesse d'onde de pouls.
-
- Pour ajouter une marque, il suffit d'écrire un adaptateur dans `sources.py`.
+Une seule des deux suffit. **En cas de doublon, Garmin est prioritaire** (pas, sommeil, pouls), car une montre se porte en continu. Le poids vient de la balance.
 
 ## Installation
 
-1. **Paramètres > Marketplace > menu > Ajouter depuis un lien** : `https://github.com/Jrmysmallstep/hygie`, catégorie **Intégration**.
-   Avec HACS (avant Home Assistant 2026.11) : **Dépôts personnalisés**.
-2. Installer Hygie, puis redémarrer Home Assistant.
-3. **Paramètres > Appareils et services > Ajouter une intégration > Hygie** : indiquer un prénom et choisir les comptes. Recommencer pour chaque personne.
-4. Sur un tableau de bord : **Ajouter une carte > Hygie**. La carte est installée avec l'intégration, sans ressource à déclarer.
+Il faut Home Assistant **2026.3** ou plus récent, et au moins une des deux intégrations ci-dessus.
 
-Pour ajouter une balance plus tard : menu de l'entrée Hygie, puis **Reconfigurer**.
+1. **Paramètres > Marketplace > menu > Ajouter depuis un lien**, collez `https://github.com/Jrmysmallstep/hygie` et choisissez la catégorie **Intégration**.
+   Avant Home Assistant 2026.11, passez par **HACS > Dépôts personnalisés**.
+2. Installez Hygie, puis redémarrez Home Assistant.
+3. **Paramètres > Appareils et services > Ajouter une intégration > Hygie** : indiquez un prénom et choisissez les comptes. Recommencez pour chaque personne.
+4. Sur un tableau de bord, **Ajouter une carte > Hygie**. Il n'y a aucune ressource à déclarer.
+
+À la première installation, Hygie demande à Garmin Connect les 28 derniers jours, un toutes les trois secondes. Les graphiques se remplissent donc en deux minutes environ.
 
 ## La carte
+
+Tout se règle dans l'éditeur visuel. En YAML :
 
 ```yaml
 type: custom:hygie-card
 title: Santé
-# profile: sensor.hygie_prenom_forme_du_jour   # si plusieurs personnes
-# background_mode: theme                       # glass (défaut) ou theme
-# show_graphs: false                          # masque la frise et les graphiques
-# sections: [forme, journee, rapport, activite, coeur, sommeil, stress, entrainement, corps, seances]
 ```
 
-Elle masque les mesures que votre montre ne fournit pas et reprend les couleurs du thème Hestia Weather s'il est installé. Son texte est en français pour le moment.
+| Option | Rôle | Par défaut |
+|---|---|---|
+| `title` | Titre de la carte | `Santé` |
+| `profile` | Capteur « Forme du jour » de la personne à afficher | La première trouvée |
+| `sections` | Blocs à afficher, dans l'ordre : `forme`, `journee`, `rapport`, `activite`, `coeur`, `sommeil`, `stress`, `entrainement`, `corps`, `seances` | Tous |
+| `show_graphs` | Affiche la frise et les graphiques | `true` |
+| `background_mode` | `glass` (translucide) ou `theme` | `glass` |
 
-## Frise et graphiques
+**Pour une carte large sur ordinateur**, réglez la section du tableau de bord sur plusieurs colonnes. La carte passe à deux colonnes à partir de 900 pixels, puis à trois à partir de 1 400.
 
-**Ma journée** montre les dernières 24 heures : sommeil, séances, récupération et stress repérés par Garmin, avec leur effet sur la Body Battery. Les blocs affichent les 7 derniers jours (pas, sommeil), les 4 dernières semaines (pouls, stress) et les minutes intensives par semaine.
+Elle reprend les couleurs du thème [Hestia Weather](https://github.com/Niakman13/niak-weather-integration) s'il est installé. Ses textes sont en français pour le moment.
 
-À la première installation, Hygie demande à Garmin Connect les 28 derniers jours, un toutes les trois secondes. Le score de sommeil et la VFC ne sont pas fournis pour le passé : leurs courbes se remplissent jour après jour. La courbe de Body Battery dépend de l'historique de Home Assistant.
+## La forme du jour
 
-## Forme du jour
+Quatre niveaux : **repos**, **séance légère**, **modérée** ou **soutenue**. Le calcul se fait chez vous, sans IA.
 
-Quatre niveaux : repos, séance légère, modérée ou soutenue. Le calcul est local et sans IA. Il part de la préparation à l'entraînement (à défaut, de la Body Battery ou du score de sommeil), puis baisse le niveau en cas de séance intense récente, de récupération en cours, de mauvaise nuit, de VFC basse, de surcharge ou de reprise après dix jours sans séance. Les raisons sont affichées.
+Il part de la préparation à l'entraînement ou, à défaut, de la Body Battery ou du score de sommeil. Il baisse ensuite le niveau dans ces cas :
 
-Les totaux sur 7 jours portent sur les dix dernières séances que fournit Garmin Connect.
+- séance intense dans les dernières 24 ou 48 heures ;
+- récupération encore longue ;
+- mauvaise nuit ou VFC basse ;
+- surcharge d'entraînement ;
+- reprise après dix jours sans séance.
 
-## Analyse IA (facultative)
+## L'analyse IA (facultative)
 
-**Désactivée par défaut.** Rien n'est envoyé tant que l'interrupteur **Analyse IA** est éteint.
+**Elle est éteinte par défaut.** Il faut une intégration qui fournit une entité `ai_task` : Google, OpenAI, Anthropic, ou Ollama pour rester en local.
 
-Il faut une intégration IA qui fournit une entité `ai_task` : Google, OpenAI, Anthropic, Ollama en local, etc. Dans **Configurer**, choisissez :
+1. **Hygie > Configurer** : choisissez le modèle, les données transmises et les rapports voulus.
+2. Allumez l'interrupteur **Analyse IA**.
 
-- le modèle ;
-- les données transmises (le poids est décoché par défaut) ;
-- une phrase par bloc de la carte, rédigée dans le même appel que le rapport ;
-- les rapports : le matin, après une séance, le dimanche soir ;
-- l'appareil qui reçoit le rapport.
+Vous obtenez un rapport le matin, après une séance ou le dimanche soir, et une phrase dans chaque bloc. Le tout tient en un seul appel à l'IA par rapport. Il peut aussi être envoyé sur votre téléphone.
 
-Avec un service en ligne, les données cochées quittent votre domicile et suivent les conditions de ce fournisseur. Votre nom, le nom des séances, les lieux et les tracés GPS ne sont jamais envoyés.
+## Vie privée
+
+- Rien n'est envoyé à une IA tant que l'interrupteur est éteint.
+- Vous choisissez les catégories transmises. **Le poids et la tension sont décochés par défaut.**
+- Votre nom, le nom de vos séances, les lieux et les tracés GPS ne sont jamais envoyés.
+- Avec un service en ligne, les données cochées quittent votre domicile et suivent les conditions de ce fournisseur.
+- Les autres utilisateurs de votre Home Assistant peuvent voir ces capteurs, même si la carte leur est masquée.
+
+## Questions fréquentes
+
+<details>
+<summary><b>Certaines courbes sont vides</b></summary>
+
+Garmin ne fournit pas le score de sommeil ni la VFC des jours passés : ces deux courbes apparaissent après quatre jours. La courbe de Body Battery de la frise dépend de l'historique de Home Assistant et se remplit au fil des heures.
+
+</details>
+
+<details>
+<summary><b>La carte n'apparaît pas ou reste ancienne après une mise à jour</b></summary>
+
+Redémarrez Home Assistant, puis rechargez la page. Dans l'application mobile : **Paramètres > Application compagnon > Dépannage > Réinitialiser le cache**.
+
+</details>
+
+<details>
+<summary><b>Je veux ajouter une balance plus tard</b></summary>
+
+Dans le menu de l'entrée Hygie, choisissez **Reconfigurer**.
+
+</details>
+
+<details>
+<summary><b>Ma montre n'est pas une Garmin</b></summary>
+
+Pas encore. Chaque marque demande un petit adaptateur dans [`sources.py`](custom_components/hygie/sources.py). Ouvrez une [demande](https://github.com/Jrmysmallstep/hygie/issues) en indiquant l'intégration que vous utilisez, sans y joindre vos données de santé.
+
+</details>
 
 ## Avertissement
 
@@ -72,4 +153,4 @@ Hygie n'est pas un dispositif médical. Les mesures d'une montre et les textes d
 
 ## Licence
 
-MIT
+[MIT](LICENSE)

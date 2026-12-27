@@ -1,6 +1,6 @@
-/* Carte Hygie 0.3.0 */
+/* Carte Hygie 0.4.0 */
 (() => {
-  const VERSION = '0.3.0';
+  const VERSION = '0.4.0';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['activite','Activité'],['coeur','Cœur et oxygène'],['sommeil','Sommeil'],['stress','Stress'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -17,6 +17,7 @@
   const LEVEL = {rest:'Priorité au repos aujourd’hui',light:'Reste sur une séance légère',moderate:'Une séance modérée convient bien',sustained:'Une séance soutenue est envisageable'};
   const WHY = {high_readiness:'bonne préparation',medium_readiness:'préparation moyenne',low_readiness:'préparation basse',high_battery:'bonnes réserves',medium_battery:'réserves moyennes',low_battery:'réserves basses',high_sleep:'bonne nuit',medium_sleep:'nuit moyenne',low_sleep:'mauvaise nuit',recovery_time:'récupération encore en cours',hard_session_24h:'séance intense il y a moins de 24 heures',hard_session_48h:'séance intense il y a moins de deux jours',short_sleep:'sommeil insuffisant',low_hrv:'VFC sous ta plage habituelle',overload:'charge d’entraînement élevée',empty_battery:'Body Battery presque vide',long_break:'reprise progressive après une longue pause'};
   const FOCUS = {aerobic_low_shortage:'Manque d’endurance douce',aerobic_high_shortage:'Manque d’intensité aérobie',anaerobic_shortage:'Manque d’anaérobie',aerobic_low_focus:'Axé endurance douce',aerobic_high_focus:'Axé intensité aérobie',anaerobic_focus:'Axé anaérobie',balanced:'Équilibré',above_targets:'Au-dessus des cibles',below_targets:'Sous les cibles'};
+  const TINT = {walk:'calm','heart-outline':'heat','weather-night':'wind','head-heart-outline':'level2','chart-timeline-variant':'cold','scale-bathroom':'level1',dumbbell:'calm','text-box-outline':'wind'};
   const KIND = {morning:'Rapport du matin',activity:'Après la séance',weekly:'Bilan de la semaine',manual:'Rapport'};
 
   const CSS = `
@@ -34,14 +35,22 @@
   .ins{display:flex;gap:8px;margin:-4px 0 0;font-size:14px;line-height:1.45;color:var(--fg2)}.ins ha-icon{--mdc-icon-size:16px;flex:none;margin-top:2px}
   .h{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:750;letter-spacing:-.1px}
   .h ha-icon{--mdc-icon-size:20px;color:var(--fg2)}
+  .h .ic{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--c) 34%,transparent)}.h .ic ha-icon{color:var(--fg)}
+  .rings{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+  .ring{position:relative;cursor:pointer;display:grid;justify-items:center;gap:6px;font-size:13px;color:var(--fg2)}
+  .ring svg{width:var(--w);height:var(--w);display:block}.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
+  .ring .bg{stroke:color-mix(in srgb,var(--fg) 10%,transparent)}.ring .fg{stroke:var(--c);transform:rotate(-90deg);transform-origin:50% 50%}
+  .ring .c{position:absolute;top:0;left:0;right:0;height:var(--w);display:grid;place-content:center;justify-items:center;color:var(--fg);font-weight:780;font-variant-numeric:tabular-nums;font-size:calc(var(--w) * .27);line-height:1}
+  .ring .c small{font-size:12px;font-weight:500;color:var(--fg2);margin-top:5px}
   .h .r{margin-left:auto;font-size:13px;font-weight:600}
-  .hero{display:grid;grid-template-columns:minmax(210px,36%) minmax(0,1fr);gap:26px;align-items:center;padding:22px}
+  .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 38px;align-items:center;padding:4px 0}
+  .say{display:grid;gap:18px;min-width:0}
   .big{cursor:pointer;display:grid;gap:9px}.big .n{font-size:66px;line-height:1;font-weight:780;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
   .big .n small{font-size:20px;font-weight:450;letter-spacing:0;color:var(--fg2)}
   .t{font-size:13px;color:var(--fg2)}
   .bar{height:9px;border-radius:9px;background:color-mix(in srgb,var(--fg) 11%,transparent);overflow:hidden;display:flex}
   .bar i{display:block;height:100%;background:var(--c)}
-  .phrase{font-size:18px;line-height:1.45;font-weight:600;margin:0;text-wrap:pretty}
+  .phrase{font-size:21px;line-height:1.45;font-weight:600;margin:0;text-wrap:pretty}
   .why{margin:5px 0 0;font-size:14px;line-height:1.5;color:var(--fg2)}
   .act{font:inherit;font-size:13px;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}.act[disabled]{opacity:.6;cursor:default}
   .tags{display:flex;flex-wrap:wrap;gap:8px}
@@ -86,7 +95,7 @@
   [data-e]:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px;border-radius:6px}
   @container card (min-width:900px){.cols{columns:2;column-gap:0;column-rule:1px solid var(--line);border-top:1px solid var(--line)}.cols section{border-top:0}.rap{columns:auto;max-width:90ch}}
   @container card (min-width:1400px){.cols{columns:3}}
-  @container(max-width:560px){section>.in{padding:16px}.hero{grid-template-columns:1fr;gap:18px;padding:18px 16px}.g{grid-template-columns:repeat(2,minmax(0,1fr))}.body{grid-template-columns:1fr;gap:16px}.phrase{font-size:17px}}`;
+  @container(max-width:560px){section>.in{padding:16px}.hero{grid-template-columns:1fr;gap:18px}.hero>.ring{justify-self:center}.say{text-align:center}.rings,.tags{justify-content:center}.g{grid-template-columns:repeat(2,minmax(0,1fr))}.body{grid-template-columns:1fr;gap:16px}.phrase{font-size:19px}.wd{display:none!important}}`;
 
   class HygieCard extends HTMLElement {
     constructor() { super(); this.attachShadow({mode:'open'}); this._hist = {}; this._sig = '';
@@ -127,7 +136,7 @@
     _a(k) { const id = this._map[k]; return id ? ` data-e="${esc(id)}" tabindex="0" role="button"` : ''; }
     _m(k, label, val, unit = '', sub = '', bar = null, txt = false) {
       return val == null || val === '–' ? '' : `<div class="m"${this._a(k)}><span class="t">${label}</span><span class="v${txt ? ' txt' : ''}">${val}${unit ? ` <small>${unit}</small>` : ''}</span>${sub ? `<span class="s">${sub}</span>` : ''}${bar ? `<span class="bar" style="--c:var(--${bar[1]})"><i style="width:${clamp(bar[0],0,100)}%"></i></span>` : ''}</div>`; }
-    _sec(ic, title, body, right = '', topic = '') { const t = topic && this._insight(topic); return body.trim() ? `<section><div class="in"><div class="h">${icon(ic)}${title}${right ? `<span class="r">${right}</span>` : ''}</div>${t ? `<p class="ins">${icon('creation')}<span>${esc(t)}</span></p>` : ''}${body}</div></section>` : ''; }
+    _sec(ic, title, body, right = '', topic = '') { const t = topic && this._insight(topic); return body.trim() ? `<section><div class="in"><div class="h"><span class="ic" style="--c:var(--${TINT[ic] || 'wind'})">${icon(ic)}</span>${title}${right ? `<span class="r">${right}</span>` : ''}</div>${t ? `<p class="ins">${icon('creation')}<span>${esc(t)}</span></p>` : ''}${body}</div></section>` : ''; }
     _insight(k) { const s = this._hass.states[this._own.report]; return this._hass.states[this._own.ai]?.state === 'on' && Date.now() - new Date(s?.state) < 18 * 36e5 ? s.attributes.insights?.[k] || '' : ''; }
     _stack(parts) { const p = parts.filter(x => x[1] > 0), tot = p.reduce((a, x) => a + x[1], 0); return tot ? `<div class="bar">${p.map(x => `<i style="--c:${x[2]};width:${x[1] / tot * 100}%"></i>`).join('')}</div><div class="leg">${p.map(x => `<span style="--c:${x[2]}">${x[0]} <b>${hm(x[1])}</b></span>`).join('')}</div>` : ''; }
     _spark(k) { const d = this._hist[k]; if (!d || d.length < 2) return ''; const v = d.map(x => x.v), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1, t0 = d[0].t, dt = d.at(-1).t - t0 || 1;
@@ -164,10 +173,11 @@
       const ev = (this._hass.states[this._form]?.attributes.events || []).map(e => ({...e, s:+new Date(e.start), k:K[e.type]})).map(e => ({...e, f:e.s + e.minutes * 6e4})).filter(e => e.k && e.f > t0 && e.s < end);
       const bb = (this._bb || []).filter(x => x.t >= t0); if (!ev.length && bb.length < 3) return '';
       const ic = e => e.type === 'activity' ? (SPORT.find(x => x[0].test(String(e.sport || '').toLowerCase())) || [0, 'run'])[1] : e.k[1];
-      let last = -99; const chips = [...ev].filter(e => e.impact).sort((a, b) => a.s - b.s).filter(e => { const x = pc((Math.max(e.s, t0) + Math.min(e.f, end)) / 2); if (x < 6 || x > 94 || x - last < 12) return false; last = e.x = x; return true; });
-      const hours = []; const h = new Date(t0); h.setMinutes(0, 0, 0); for (let i = 1; i <= 24; i++) { const t = +h + i * 36e5, hr = new Date(t).getHours(); if (hr % 6 === 0 && pc(t) > 3 && pc(t) < 90) hours.push(`<span style="left:${pc(t)}%">${hr === 0 ? 'minuit' : hr === 12 ? 'midi' : `${hr} h`}</span>`); }
+      let last = -99; const chips = [...ev].filter(e => e.impact).sort((a, b) => a.s - b.s).filter(e => { const x = pc((Math.max(e.s, t0) + Math.min(e.f, end)) / 2); if (x < 6 || x > 94 || x - last < 9) return false; last = e.x = x; return true; });
+      let ln = -99; for (const e of chips) { e.wide = e.x - ln < 21; if (!e.wide) ln = e.x; };
+      const hours = []; const h = new Date(t0); h.setMinutes(0, 0, 0); for (let i = 1; i <= 24; i++) { const t = +h + i * 36e5, hr = new Date(t).getHours(); if (hr % 6 === 0 && pc(t) > 3 && pc(t) < 90) hours.push(`<span${pc(t) > 74 ? ' class="wd"' : ''} style="left:${pc(t)}%">${hr === 0 ? 'minuit' : hr === 12 ? 'midi' : `${hr} h`}</span>`); }
       const y = v => 60 - v / 100 * 54, p = bb.map(x => `${(pc(x.t) * 3).toFixed(1)},${y(x.v).toFixed(1)}`), used = [...new Set(ev.map(e => e.type))];
-      return `<section><div class="in"><div class="h">${icon('timeline-clock-outline')}Ma journée<span class="r">dernières 24 heures</span></div><div class="tl">${bb.length > 2 ? `<div class="gr"><div class="cap"><span>Body Battery</span><span>entre <b>${fmt(Math.min(...bb.map(x => x.v)))}</b> et <b>${fmt(Math.max(...bb.map(x => x.v)))}</b></span></div></div><svg class="curve" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Body Battery, de ${fmt(bb[0].v)} à ${fmt(bb.at(-1).v)}"><polygon points="${p[0].split(',')[0]},64 ${p.join(' ')} 300,64" fill="var(--fg2)" opacity=".16"/><polyline points="${p.join(' ')}" fill="none" stroke="var(--fg2)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` : ''}${chips.length ? `<div class="chips">${chips.map(e => `<span class="chip" style="left:${e.x}%;--c:var(--${e.k[0]})">${icon(ic(e))}${e.impact > 0 ? '+' : '−'}${Math.abs(e.impact)}</span>`).join('')}</div>` : ''}<div class="track">${ev.map(e => { const a = pc(e.s), w = pc(e.f) - a; return `<i style="left:${a}%;width:${w}%;--c:var(--${e.k[0]})" title="${e.k[2]}, ${hhmm(e.s)} à ${hhmm(e.f)}">${w > 5 ? icon(ic(e)) : ''}</i>`; }).join('')}<span class="now"></span></div><div class="hours">${hours.join('')}<span class="end">maintenant</span></div></div><div class="leg">${used.map(k => `<span style="--c:var(--${K[k][0]})">${K[k][2]} <b>${hm(ev.filter(e => e.type === k).reduce((n, e) => n + e.minutes, 0))}</b></span>`).join('')}${chips.length ? '<span class="nb">+ / − : effet sur la Body Battery</span>' : ''}</div></div></section>`;
+      return `<section><div class="in"><div class="h"><span class="ic" style="--c:var(--cold)">${icon('timeline-clock-outline')}</span>Ma journée<span class="r">dernières 24 heures</span></div><div class="tl">${bb.length > 2 ? `<div class="gr"><div class="cap"><span>Body Battery</span><span>entre <b>${fmt(Math.min(...bb.map(x => x.v)))}</b> et <b>${fmt(Math.max(...bb.map(x => x.v)))}</b></span></div></div><svg class="curve" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Body Battery, de ${fmt(bb[0].v)} à ${fmt(bb.at(-1).v)}"><polygon points="${p[0].split(',')[0]},64 ${p.join(' ')} 300,64" fill="var(--fg2)" opacity=".16"/><polyline points="${p.join(' ')}" fill="none" stroke="var(--fg2)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` : ''}${chips.length ? `<div class="chips">${chips.map(e => `<span class="chip${e.wide ? ' wd' : ''}" style="left:${e.x}%;--c:var(--${e.k[0]})">${icon(ic(e))}${e.impact > 0 ? '+' : '−'}${Math.abs(e.impact)}</span>`).join('')}</div>` : ''}<div class="track">${ev.map(e => { const a = pc(e.s), w = pc(e.f) - a; return `<i style="left:${a}%;width:${w}%;--c:var(--${e.k[0]})" title="${e.k[2]}, ${hhmm(e.s)} à ${hhmm(e.f)}">${w > 5 ? icon(ic(e)) : ''}</i>`; }).join('')}<span class="now"></span></div><div class="hours">${hours.join('')}<span class="end">maintenant</span></div></div><div class="leg">${used.map(k => `<span style="--c:var(--${K[k][0]})">${K[k][2]} <b>${hm(ev.filter(e => e.type === k).reduce((n, e) => n + e.minutes, 0))}</b></span>`).join('')}${chips.length ? '<span class="nb">+ / − : effet sur la Body Battery</span>' : ''}</div></div></section>`;
     }
     _forme() {
       const bb = this._n('body_battery_most_recent'), rk = this._pick('training_readiness','morning_training_readiness'), rd = this._n(rk), sl = this._n('sleep_score'), hrv = HRV[this._s('hrv_status')?.state], rec = this._min('recovery_time');
@@ -176,9 +186,11 @@
       const lv = LEVEL[this._hass.states[this._form]?.state], why = (this._hass.states[this._form]?.attributes.reasons || []).map(r => WHY[r]).filter(Boolean);
       const phrase = lv ? `${lv}.` : '';
       const tag = (k, l, v, c) => `<span class="tag" style="--c:var(--${c})"${this._a(k)}>${l} <b>${v}</b></span>`;
-      const main = bb != null ? ['body_battery_most_recent','Body Battery',bb] : rd != null ? [rk,'Préparation',rd] : ['sleep_score','Score de sommeil',sl];
-      return `<section><div class="in"><div class="h">${icon('heart-pulse')}${esc(this._c.title)}</div><div class="hero" style="padding:0"><div class="big"${this._a(main[0])}><span class="t">${main[1]}</span><span class="n">${fmt(main[2])}<small> / 100</small></span><span class="bar" style="--c:var(--${col(main[2])})"><i style="width:${clamp(main[2],0,100)}%"></i></span>${bb != null && this._n('body_battery_charged') != null ? `<span class="s">+${fmt(this._n('body_battery_charged'))} rechargé, −${fmt(this._n('body_battery_drained'))} dépensé</span>` : ''}</div>
-      <div style="display:grid;gap:14px"><div><p class="phrase">${phrase}</p>${why.length ? `<p class="why">${why.join(', ').replace(/^./, x => x.toUpperCase())}.</p>` : ''}</div><div class="tags">${rd != null ? tag(rk,'Préparation',fmt(rd),col(rd)) : ''}${sl != null ? tag('sleep_score','Sommeil',fmt(sl),sl >= 80 ? 'calm' : sl >= 60 ? 'level1' : 'level3') : ''}${hrv ? tag('hrv_status','VFC',hrv[0],hrv[1]) : ''}${rec != null ? tag('recovery_time','Récupération',hm(rec),rec > 2160 ? 'level2' : 'cold') : ''}</div></div></div></div></section>`; }
+      const st = this._n('total_steps'), go = this._n('daily_step_goal'), lim = v => v >= 80 ? 'calm' : v >= 60 ? 'level1' : 'level3';
+      const ring = (k, l, v, max, c, w, sub = '') => v == null ? '' : `<div class="ring" style="--w:${w}px;--c:var(--${c})"${this._a(k)}><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="${clamp(v / max * 100, 0.1, 100).toFixed(1)} 200"/></svg><span class="c">${v >= 1000 ? `${fmt(v / 1000, 1)} k` : fmt(v)}${sub ? `<small>${sub}</small>` : ''}</span><span>${l}</span></div>`;
+      const small = [bb != null && ring(rk, 'Préparation', rd, 100, col(rd), 78), ring('sleep_score', 'Sommeil', sl, 100, lim(sl), 78), go ? ring('total_steps', 'Pas', st, go, st >= go ? 'calm' : 'cold', 78) : ''].filter(Boolean).join('');
+      const big = bb != null ? ring('body_battery_most_recent', 'Body Battery', bb, 100, col(bb), 156, this._n('body_battery_charged') != null ? `+${fmt(this._n('body_battery_charged'))} / −${fmt(this._n('body_battery_drained'))}` : 'sur 100') : ring(rk, 'Préparation', rd, 100, col(rd ?? 0), 156, 'sur 100');
+      return `<section><div class="in"><div class="h"><span class="ic" style="--c:var(--calm)">${icon('heart-pulse')}</span>${esc(this._c.title)}</div><div class="hero">${big}<div class="say"><div><p class="phrase">${phrase}</p>${why.length ? `<p class="why">${why.join(', ').replace(/^./, x => x.toUpperCase())}.</p>` : ''}</div><div class="rings">${small}<div class="tags">${hrv ? tag('hrv_status','VFC',hrv[0],hrv[1]) : ''}${rec != null ? tag('recovery_time','Récupération',rec < 60 ? 'terminée' : hm(rec),rec > 2160 ? 'level2' : 'cold') : ''}</div></div></div></div></div></section>`; }
     _rapport() {
       if (this._hass.states[this._own.ai]?.state !== 'on') return '';
       const s = this._hass.states[this._own.report], t = s?.attributes.text, at = t && new Date(s.state);
