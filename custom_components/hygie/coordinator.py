@@ -15,14 +15,14 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .analysis import Day, Session, analyse, parse_sessions
+from .analysis import Day, Session, analyse, parse_sessions, training_load
 from .const import (
-    CONF_AI_TASK_ENTITY, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_MORNING_TIME,
+    CONF_AI_TASK_ENTITY, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
     CONF_NOTIFY_ENTITY, CONF_REPORTS, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES,
     DEFAULT_MORNING_TIME, DOMAIN, REPORT_ACTIVITY, REPORT_MANUAL, REPORT_MORNING,
     REPORT_WEEKLY, REPORTS,
 )
-from .report import build_data, build_instructions
+from .report import build_data, build_instructions, build_structure, parse_answer
 from .sources import GARMIN, WITHINGS, find_sources
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,6 +44,7 @@ class HygieData:
     sources: dict[str, str] = field(default_factory=dict)
     day: Day = field(default_factory=Day)
     weight_trend: float | None = None
+    load: dict[str, Any] = field(default_factory=dict)
 
 
 class HygieCoordinator(DataUpdateCoordinator[HygieData]):
@@ -125,6 +126,10 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             return None
         return parse_sessions(state.attributes["last_activities"], dt_util.get_default_time_zone())
 
+    def _load(self, sources: dict[str, str]) -> dict[str, Any]:
+        state = self.hass.states.get(sources.get("training_status", ""))
+        return training_load(state.attributes) if state else {}
+
     async def _async_update_data(self) -> HygieData:
         conf = self.config_entry.data
         sources = find_sources(
@@ -133,7 +138,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         self._watch(frozenset(sources.values()))
         self._read(sources)
         day = analyse(self._values, self._sessions(sources), dt_util.now())
-        data = HygieData(sources, day, await self._async_weight_trend(sources.get("weight")))
+        data = HygieData(sources, day, await self._async_weight_trend(sources.get("weight")), self._load(sources))
         self._schedule_reports(data)
         return data
 
@@ -288,12 +293,17 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         day = analyse(self._values, self._sessions(sources), now)
         payload = build_data(
             self._values, self._units, day, options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES),
-            self.data.weight_trend if self.data else None, now,
+            self.data.weight_trend if self.data else None, self._load(sources), now,
         )
+        insights = options.get(CONF_INSIGHTS, True)
         call: dict[str, Any] = {
             "task_name": f"Hygie {kind}",
-            "instructions": build_instructions(kind, payload, self.hass.config.language),
+            "instructions": build_instructions(
+                kind, payload, self.hass.config.language, insights
+            ),
         }
+        if insights:
+            call["structure"] = build_structure(payload)
         if entity_id := options.get(CONF_AI_TASK_ENTITY):
             call["entity_id"] = entity_id
         try:
@@ -308,10 +318,12 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             raise
         except Exception as err:
             raise HomeAssistantError(f"AI error: {err}") from err
-        text = str((answer or {}).get("data") or "").strip()
+        text, sentences = parse_answer((answer or {}).get("data"))
         if not text:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="empty_answer")
-        self.memory["report"] = {"text": text, "kind": kind, "at": dt_util.utcnow().isoformat()}
+        self.memory["report"] = {
+            "text": text, "kind": kind, "at": dt_util.utcnow().isoformat(), "insights": sentences,
+        }
         self._save()
         self.async_update_listeners()
         await self._async_notify(text)

@@ -17,14 +17,25 @@ WITHINGS = "withings"
 
 def _garmin_key(entry: er.RegistryEntry) -> str | None:
     """Garmin Connect translation keys are Hygie's common keys."""
+    if entry.translation_key == "functional_threshold_power":
+        # One entity per sport shares this translation key.
+        sport = next((x for x in ("cycling", "running") if entry.unique_id.lower().endswith(x)), None)
+        return f"ftp_{sport}" if sport else None
     return entry.translation_key
 
 
+# Only what a watch does not measure. Steps, sleep, pulse and goals exist on both
+# sides: the watch is worn all day, so Garmin always wins there.
 _WITHINGS_KEYS = {
     "_weight_kg": "weight",
     "_fat_ratio_pct": "fat_ratio",
     "_muscle_mass_kg": "muscle_mass",
     "_bone_mass_kg": "bone_mass",
+    "_fat_free_mass_kg": "fat_free_mass",
+    "_pulse_wave_velocity": "pulse_wave_velocity",
+    "_vascular_age": "vascular_age",
+    "_systolic_blood_pressure_mmhg": "systolic_blood_pressure",
+    "_diastolic_blood_pressure_mmhg": "diastolic_blood_pressure",
 }
 
 
@@ -39,7 +50,11 @@ ADAPTERS: dict[str, Callable[[er.RegistryEntry], str | None]] = {
     GARMIN: _garmin_key,
     WITHINGS: _withings_key,
 }
-_RENAMED = {"body_fat": "fat_ratio"}
+_RENAMED = {
+    "body_fat": "fat_ratio",
+    "bp_systolic": "systolic_blood_pressure",
+    "bp_diastolic": "diastolic_blood_pressure",
+}
 
 
 def find_sources(hass: HomeAssistant, devices: dict[str, str | None]) -> dict[str, str]:

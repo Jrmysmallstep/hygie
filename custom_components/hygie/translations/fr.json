@@ -46,14 +46,16 @@
           "categories": "Données transmises à l’IA",
           "reports": "Rapports automatiques",
           "morning_time": "Heure du rapport du matin",
-          "notify_entity": "Envoyer le rapport à"
+          "notify_entity": "Envoyer le rapport à",
+          "insights": "Une phrase d’IA dans chaque bloc de la carte"
         },
         "data_description": {
           "ai_task_entity": "À choisir pour utiliser l’IA, sauf si un modèle préféré est déjà défini dans Home Assistant.",
           "morning_time": "Le rapport attend la synchronisation de la nuit, pendant deux heures au plus.",
           "notify_entity": "Le texte peut s’afficher sur l’écran verrouillé du téléphone.",
           "categories": "Décochez ce que l’IA ne doit pas recevoir. Le poids est décoché par défaut.",
-          "reports": "Vous pourrez aussi demander un rapport à tout moment avec le bouton « Rédiger un rapport »."
+          "reports": "Vous pourrez aussi demander un rapport à tout moment avec le bouton « Rédiger un rapport ».",
+          "insights": "Rédigées en même temps que le rapport, sans appel supplémentaire. Elles disparaissent après 18 heures."
         }
       }
     }
@@ -67,7 +69,7 @@
         "stress": "Stress",
         "activity": "Activité quotidienne",
         "training": "Entraînement et séances",
-        "body": "Poids et composition corporelle"
+        "body": "Poids, composition corporelle et tension"
       }
     },
     "reports": {

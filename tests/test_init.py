@@ -73,6 +73,8 @@ def ai(hass):
         calls.append(call.data)
         if hass.data.get("ai_fails"):
             raise HomeAssistantError("quota")
+        if "structure" in call.data:
+            return {"data": {"report": "Bonne nuit, séance modérée possible.", "sleep": "Nuit réparatrice.", "x": "non"}}
         return {"data": "Bonne nuit, séance modérée possible."}
 
     hass.services.async_register("ai_task", "generate_data", generate, supports_response=SupportsResponse.ONLY)
@@ -198,3 +200,43 @@ def test_durations_are_readable():
     assert _readable(552.0, "min") == "9 h 12"
     assert _readable(45.0, "min") == "45 min"
     assert _readable("balanced", None) == "balanced"
+
+
+async def test_insights_follow_allowed_data(hass, person, ai):
+    entry = await setup(hass, person, reports=[])
+    entry.runtime_data.set_ai_enabled(True)
+    await entry.runtime_data.async_generate_now()
+    assert "sleep" in ai[0]["structure"] and "body" not in ai[0]["structure"]
+    state = hass.states.get("sensor.hygie_alex_ai_report")
+    assert state.attributes["insights"] == {"sleep": "Nuit réparatrice."}
+
+
+async def test_insights_can_be_turned_off(hass, person, ai):
+    entry = await setup(hass, person, reports=[], insights=False)
+    entry.runtime_data.set_ai_enabled(True)
+    await entry.runtime_data.async_generate_now()
+    assert "structure" not in ai[0]
+    assert entry.runtime_data.report["text"].startswith("Bonne nuit")
+
+
+def test_garmin_load_is_read_defensively():
+    from custom_components.hygie.analysis import training_load
+
+    assert training_load({}) == {} == training_load({"mostRecentTrainingStatus": None})
+    assert training_load({
+        "mostRecentTrainingStatus": {"latestTrainingStatusData": {"1": {"acuteTrainingLoadDTO": {
+            "dailyTrainingLoadAcute": 100, "minTrainingLoadChronic": 80.4, "maxTrainingLoadChronic": 150}}}},
+        "mostRecentTrainingLoadBalance": {"metricsTrainingLoadBalanceDTOMap": {"1": {
+            "trainingBalanceFeedbackPhrase": "AEROBIC_LOW_SHORTAGE"}}},
+    }) == {"acute": 100, "range_low": 80, "range_high": 150, "focus": "aerobic_low_shortage"}
+
+
+def test_cycling_power_is_not_mixed_with_other_sports():
+    from types import SimpleNamespace
+
+    from custom_components.hygie.sources import _garmin_key
+
+    def key(sport):
+        return _garmin_key(SimpleNamespace(translation_key="functional_threshold_power", unique_id=f"abc_ftp_{sport}"))
+
+    assert (key("cycling"), key("running"), key("cross_country_skiing")) == ("ftp_cycling", "ftp_running", None)

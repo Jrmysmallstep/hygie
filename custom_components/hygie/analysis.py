@@ -156,3 +156,32 @@ def analyse(
 
 def _family(key: str) -> str:
     return {"body_battery_most_recent": "battery", "sleep_score": "sleep"}.get(key, "readiness")
+
+
+def training_load(attributes: Mapping[str, Any]) -> dict[str, Any]:
+    """Garmin's short-term load, its usual range and the load focus.
+
+    The app shows these, but Garmin Connect for Home Assistant only has them deep in
+    the training status attributes. Anything unexpected is left out.
+    """
+
+    def first(*path: str) -> Mapping[str, Any]:
+        node: Any = attributes
+        for key in path:
+            node = node.get(key) if isinstance(node, Mapping) else None
+        devices = [d for d in node.values() if isinstance(d, Mapping)] if isinstance(node, Mapping) else []
+        return next((d for d in devices if d.get("primaryTrainingDevice")), devices[0] if devices else {})
+
+    status = first("mostRecentTrainingStatus", "latestTrainingStatusData")
+    acute = status.get("acuteTrainingLoadDTO")
+    acute = acute if isinstance(acute, Mapping) else {}
+    balance = first("mostRecentTrainingLoadBalance", "metricsTrainingLoadBalanceDTOMap")
+    result = {
+        "acute": _number(acute.get("dailyTrainingLoadAcute")),
+        "range_low": _number(acute.get("minTrainingLoadChronic")),
+        "range_high": _number(acute.get("maxTrainingLoadChronic")),
+    }
+    found: dict[str, Any] = {key: round(value) for key, value in result.items() if value is not None}
+    if isinstance(focus := balance.get("trainingBalanceFeedbackPhrase"), str):
+        found["focus"] = focus.lower()
+    return found

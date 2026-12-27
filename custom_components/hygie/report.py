@@ -8,7 +8,7 @@ import json
 from typing import Any
 
 from .analysis import Day
-from .const import CATEGORIES, REPORT_ACTIVITY, REPORT_WEEKLY
+from .const import CATEGORIES, INSIGHTS, REPORT_ACTIVITY, REPORT_WEEKLY
 
 _TASK = {
     "fr": {
@@ -59,6 +59,7 @@ def build_data(
     day: Day,
     categories: Iterable[str],
     weight_trend: float | None,
+    load: Mapping[str, Any],
     now: datetime,
 ) -> dict[str, Any]:
     """Collect the allowed readings. Names, places and GPS never go in."""
@@ -79,6 +80,8 @@ def build_data(
         data["last_7_days"] = {
             "sessions": day.sessions_7d, "minutes": day.minutes_7d, "training_load": day.load_7d,
         }
+        if load:
+            data["garmin_training_load"] = dict(load)
         data["days_since_last_session"] = day.days_since_session
         data["recent_sessions"] = [
             {
@@ -95,11 +98,48 @@ def build_data(
     return data
 
 
-def build_instructions(kind: str, data: Mapping[str, Any], language: str) -> str:
+_INSIGHT = {
+    "fr": (
+        "Remplis aussi les champs demandés pour chaque thème : une seule phrase de 18 mots au plus, "
+        "qui dit ce que la mesure implique, sans répéter le rapport ni énumérer des chiffres."
+    ),
+    "en": (
+        "Also fill in the field requested for each topic: a single sentence of at most 18 words "
+        "saying what the reading implies, without repeating the report or listing figures."
+    ),
+}
+
+
+def build_structure(data: Mapping[str, Any]) -> dict[str, Any]:
+    """Ask for the report and one sentence per topic that has data, in one call."""
+    text = {"selector": {"text": {"multiline": True}}}
+    return {"report": {**text, "description": "The full report", "required": True}} | {
+        topic: {**text, "description": f"One sentence about {topic}", "required": False}
+        for topic in INSIGHTS
+        if topic in data
+    }
+
+
+def parse_answer(answer: Any) -> tuple[str, dict[str, str]]:
+    """Return the report and the sentences. Plain text is accepted too."""
+    if not isinstance(answer, Mapping):
+        return str(answer or "").strip(), {}
+    insights = {
+        topic: text.strip()[:240]
+        for topic in INSIGHTS
+        if isinstance(text := answer.get(topic), str) and text.strip()
+    }
+    return str(answer.get("report") or "").strip(), insights
+
+
+def build_instructions(
+    kind: str, data: Mapping[str, Any], language: str, insights: bool = False
+) -> str:
     """Write the full prompt."""
     lang = "fr" if language.startswith("fr") else "en"
     words = 180 if kind == REPORT_WEEKLY else 90 if kind == REPORT_ACTIVITY else 120
     return (
-        f"{_TASK[lang][kind]}\n{_RULES[lang].format(words=words)}\n\n"
+        f"{_TASK[lang][kind]}\n{_RULES[lang].format(words=words)}\n"
+        f"{_INSIGHT[lang] if insights else ''}\n\n"
         f"{json.dumps(data, ensure_ascii=False, indent=1)}"
     )

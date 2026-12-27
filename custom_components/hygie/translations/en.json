@@ -46,14 +46,16 @@
           "categories": "Data sent to the AI",
           "reports": "Automatic reports",
           "morning_time": "Morning report time",
-          "notify_entity": "Send the report to"
+          "notify_entity": "Send the report to",
+          "insights": "One AI sentence in each block of the card"
         },
         "data_description": {
           "ai_task_entity": "Required to use the AI, unless Home Assistant already has a preferred model.",
           "morning_time": "The report waits for last night’s sync, for up to two hours.",
           "notify_entity": "The text may show on the phone’s lock screen.",
           "categories": "Untick what the AI must not receive. Weight is unticked by default.",
-          "reports": "You can also ask for a report at any time with the “Write a report” button."
+          "reports": "You can also ask for a report at any time with the “Write a report” button.",
+          "insights": "Written with the report, in the same call. They disappear after 18 hours."
         }
       }
     }
@@ -67,7 +69,7 @@
         "stress": "Stress",
         "activity": "Daily activity",
         "training": "Training and sessions",
-        "body": "Weight and body composition"
+        "body": "Weight, body composition and blood pressure"
       }
     },
     "reports": {

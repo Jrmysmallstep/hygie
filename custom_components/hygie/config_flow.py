@@ -12,7 +12,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
-    CATEGORIES, CONF_AI_TASK_ENTITY, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_MORNING_TIME,
+    CATEGORIES, CONF_AI_TASK_ENTITY, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
     CONF_NOTIFY_ENTITY, CONF_REPORTS, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES,
     DEFAULT_MORNING_TIME, DOMAIN, REPORTS,
 )
@@ -46,6 +46,7 @@ OPTIONS_SCHEMA = vol.Schema(
             selector.EntitySelectorConfig(domain="ai_task")
         ),
         vol.Required(CONF_CATEGORIES, default=DEFAULT_CATEGORIES): _choices(list(CATEGORIES), "categories"),
+        vol.Required(CONF_INSIGHTS, default=True): selector.BooleanSelector(),
         vol.Required(CONF_REPORTS, default=REPORTS): _choices(REPORTS, "reports"),
         vol.Required(CONF_MORNING_TIME, default=DEFAULT_MORNING_TIME): selector.TimeSelector(),
         vol.Optional(CONF_NOTIFY_ENTITY): selector.EntitySelector(

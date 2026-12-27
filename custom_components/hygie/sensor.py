@@ -67,7 +67,7 @@ class FormSensor(HygieEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = list(LEVELS)
-    _unrecorded_attributes = frozenset({"reasons", "sources"})
+    _unrecorded_attributes = frozenset({"reasons", "sources", "training_load"})
 
     @property
     def native_value(self) -> str | None:
@@ -76,14 +76,14 @@ class FormSensor(HygieEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data
-        return {"reasons": data.day.reasons, "sources": data.sources}
+        return {"reasons": data.day.reasons, "sources": data.sources, "training_load": data.load}
 
 
 class ReportSensor(HygieEntity, SensorEntity):
     """When the last AI report was written, with its text."""
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _unrecorded_attributes = frozenset({"text", "kind"})
+    _unrecorded_attributes = frozenset({"text", "kind", "insights"})
 
     @property
     def native_value(self) -> datetime | None:
@@ -93,7 +93,7 @@ class ReportSensor(HygieEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         report = self.coordinator.report or {}
-        return {"text": report.get("text"), "kind": report.get("kind")}
+        return {"text": report.get("text"), "kind": report.get("kind"), "insights": report.get("insights", {})}
 
 
 class NumberSensor(HygieEntity, SensorEntity):

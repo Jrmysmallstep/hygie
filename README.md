@@ -2,7 +2,7 @@
 
 **Votre santé et votre sport en un coup d'œil dans Home Assistant.** Hygie réunit les mesures de votre montre et de votre balance, propose un niveau d'effort pour la journée et peut faire rédiger un rapport par une IA, si vous le souhaitez.
 
-Version **0.1.3**, première version de test. Projet communautaire, sans lien avec Garmin, Withings ou Home Assistant.
+Version **0.2.0**, première version de test. Projet communautaire, sans lien avec Garmin, Withings ou Home Assistant.
 
 ## Sources
 
@@ -13,7 +13,9 @@ Hygie ne se connecte à aucune marque et ne demande aucun mot de passe. Elle lit
 | Montre Garmin | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect), depuis le Marketplace |
 | Balance Withings | [Withings](https://www.home-assistant.io/integrations/withings/), fournie avec Home Assistant |
 
-Une seule des deux suffit. Pour ajouter une marque, il suffit d'écrire un adaptateur dans `sources.py`.
+Une seule des deux suffit. En cas de doublon, **Garmin est prioritaire** (pas, sommeil, pouls), car une montre se porte en continu. Withings fournit le poids, la composition corporelle, la tension, l'âge vasculaire et la vitesse d'onde de pouls.
+
+ Pour ajouter une marque, il suffit d'écrire un adaptateur dans `sources.py`.
 
 ## Installation
 
@@ -51,6 +53,7 @@ Il faut une intégration IA qui fournit une entité `ai_task` : Google, OpenAI, 
 
 - le modèle ;
 - les données transmises (le poids est décoché par défaut) ;
+- une phrase par bloc de la carte, rédigée dans le même appel que le rapport ;
 - les rapports : le matin, après une séance, le dimanche soir ;
 - l'appareil qui reçoit le rapport.
 

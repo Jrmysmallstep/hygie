@@ -3,13 +3,14 @@
 from homeassistant.const import Platform
 
 DOMAIN = "hygie"
-VERSION = "0.1.3"
+VERSION = "0.2.0"
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONF_GARMIN_DEVICE = "garmin_device"
 CONF_WITHINGS_DEVICE = "withings_device"
 CONF_AI_TASK_ENTITY = "ai_task_entity"
 CONF_CATEGORIES = "categories"
+CONF_INSIGHTS = "insights"
 CONF_REPORTS = "reports"
 CONF_MORNING_TIME = "morning_time"
 CONF_NOTIFY_ENTITY = "notify_entity"
@@ -44,6 +45,11 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
     "training": (
         "training_status", "vo2_max", "vo2_max_cycling", "endurance_score", "fitness_age",
     ),
-    "body": ("weight", "fat_ratio", "muscle_mass"),
+    "body": (
+        "weight", "fat_ratio", "muscle_mass", "vascular_age", "pulse_wave_velocity",
+        "systolic_blood_pressure", "diastolic_blood_pressure",
+    ),
 }
+# Blocks of the card that can carry one AI sentence.
+INSIGHTS = ("sleep", "heart", "stress", "activity", "training", "body")
 DEFAULT_CATEGORIES = [key for key in CATEGORIES if key != "body"]
