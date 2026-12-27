@@ -1,6 +1,6 @@
-/* Carte Hygie 0.5.0 */
+/* Carte Hygie 0.5.1 */
 (() => {
-  const VERSION = '0.5.0';
+  const VERSION = '0.5.1';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['activite','Activité'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -186,12 +186,15 @@
       return `<div class="gr"><div class="cap"><span>Régularité, 7 dernières nuits</span>${rg.bed ? `<span>coucher <b>${rg.bed.replace(':', 'h')}</b> ± ${hm(rg.bed_varies_by)}, lever <b>${rg.wake.replace(':', 'h')}</b> ± ${hm(rg.wake_varies_by)}</span>` : ''}</div><div class="nights">${l.map((x, i) => { const has = x.a != null && x.z > x.a; return `<div${i === 6 ? ' class="on"' : ''}><span>${has ? txt(x.bed) : ''}</span><span class="z">${has ? `<i style="top:${pc(x.a)}%;bottom:${100 - pc(x.z)}%"></i>` : ''}</span><span>${has ? txt(x.wake) : ''}</span><em>${x.d.toLocaleDateString('fr-FR', {weekday:'short'}).replace('.', '')}</em></div>`; }).join('')}</div></div>`;
     }
     _room() {
-      const b = this._attr('bedroom'); if (!b || this._c.show_graphs === false) return ''; const last = [...this._days].reverse().find(x => x.room != null);
-      const head = `<div class="cap"><span>Chambre et sommeil</span>${last ? `<span>dernière nuit mesurée <b>${fmt(last.room, 1)} °C</b></span>` : ''}</div>`;
-      if (!b.cool) return `<div class="gr">${head}<span class="s">${b.nights >= 14 ? 'La température de la chambre varie trop peu pour comparer les nuits.' : `${fmt(b.nights)} nuit${b.nights > 1 ? 's' : ''} sur 14 pour commencer à comparer.`}</span></div>`;
-      const box = (x, l, c) => `<div style="--c:var(--${c})"><span>${l}, ${fmt(x.temperature, 1)} °C en moyenne</span>${x.sleep != null ? `<b>${hm(x.sleep)}</b>` : ''}${x.gain != null ? `<span>Body Battery +${fmt(x.gain)}</span>` : ''}</div>`, k = b.clear || [];
-      const say = k.length ? `${k.map(q => { const c = b.cool[q] > b.warm[q]; return q === 'sleep' ? `Tu dors plus longtemps les nuits ${c ? 'fraîches' : 'chaudes'}` : `Tu récupères mieux les nuits ${c ? 'fraîches' : 'chaudes'}`; }).join('. ')}. D’autres causes sont possibles.` : 'Pas de différence nette pour le moment.';
-      return `<div class="gr">${head}<div class="room">${box(b.cool, 'Nuits fraîches', 'cold')}${box(b.warm, 'Nuits chaudes', 'heat')}</div><span class="s">${say} Sur ${fmt(b.nights)} nuits.</span></div>`;
+      const all = this._attr('bedroom'); if (!all || this._c.show_graphs === false) return '';
+      const K = {temperature:['room', 1, '°C', 'Nuits fraîches', 'Nuits chaudes', 'fraîches', 'chaudes', 'cold', 'heat', 'La température'], humidity:['humid', 0, '%', 'Nuits sèches', 'Nuits humides', 'sèches', 'humides', 'level1', 'cold', 'L’humidité']};
+      const last = f => [...this._days].reverse().find(x => x[f] != null)?.[f], now = Object.keys(K).filter(n => all[n] && last(K[n][0]) != null).map(n => `<b>${fmt(last(K[n][0]), K[n][1])} ${K[n][2]}</b>`).join(', ');
+      const block = n => { const b = all[n], [, dec, unit, L, H, l, h, cl, ch, name] = K[n]; if (!b) return '';
+        if (!b.low) return `<span class="s">${b.nights >= 14 ? `${name} de la chambre varie trop peu pour comparer les nuits.` : `${name} : ${fmt(b.nights)} nuit${b.nights > 1 ? 's' : ''} sur 14 pour commencer à comparer.`}</span>`;
+        const box = (x, t, c) => `<div style="--c:var(--${c})"><span>${t}, ${fmt(x.average, dec)} ${unit} en moyenne</span>${x.sleep != null ? `<b>${hm(x.sleep)}</b>` : ''}${x.gain != null ? `<span>Body Battery +${fmt(x.gain)}</span>` : ''}</div>`, k = b.clear || [];
+        const say = k.length ? `${k.map(q => `${q === 'sleep' ? 'Tu dors plus longtemps' : 'Tu récupères mieux'} les nuits ${b.low[q] > b.high[q] ? l : h}`).join('. ')}. D’autres causes sont possibles.` : 'Pas de différence nette pour le moment.';
+        return `<div class="room">${box(b.low, L, cl)}${box(b.high, H, ch)}</div><span class="s">${say} Sur ${fmt(b.nights)} nuits.</span>`; };
+      return `<div class="gr"><div class="cap"><span>Chambre et sommeil</span>${now ? `<span>dernière nuit mesurée ${now}</span>` : ''}</div>${block('temperature')}${block('humidity')}</div>`;
     }
     _journee() {
       if (this._c.show_graphs === false) return '';

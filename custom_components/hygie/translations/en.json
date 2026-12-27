@@ -48,7 +48,8 @@
           "morning_time": "Morning report time",
           "notify_entity": "Send the report to",
           "insights": "One AI sentence in each block of the card",
-          "bedroom_sensor": "Bedroom temperature sensor (optional)"
+          "bedroom_sensor": "Bedroom temperature sensor (optional)",
+          "bedroom_humidity": "Bedroom humidity sensor (optional)"
         },
         "data_description": {
           "ai_task_entity": "Required to use the AI, unless Home Assistant already has a preferred model.",
@@ -57,7 +58,8 @@
           "categories": "Untick what the AI must not receive. Weight is unticked by default.",
           "reports": "You can also ask for a report at any time with the “Write a report” button.",
           "insights": "Written with the report, in the same call. They disappear after 18 hours.",
-          "bedroom_sensor": "Compares your cooler and warmer nights. Empty: nothing shows on the card."
+          "bedroom_sensor": "Compares your cooler and warmer nights. Empty: nothing shows on the card.",
+          "bedroom_humidity": "The same comparison between drier and more humid nights. Independent of temperature."
         }
       }
     }
@@ -72,7 +74,7 @@
         "activity": "Daily activity",
         "training": "Training and sessions",
         "body": "Weight, body composition and blood pressure",
-        "bedroom": "Bedroom temperature"
+        "bedroom": "Bedroom temperature and humidity"
       }
     },
     "reports": {

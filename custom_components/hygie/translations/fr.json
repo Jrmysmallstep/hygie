@@ -48,7 +48,8 @@
           "morning_time": "Heure du rapport du matin",
           "notify_entity": "Envoyer le rapport à",
           "insights": "Une phrase d’IA dans chaque bloc de la carte",
-          "bedroom_sensor": "Capteur de température de la chambre (facultatif)"
+          "bedroom_sensor": "Capteur de température de la chambre (facultatif)",
+          "bedroom_humidity": "Capteur d’humidité de la chambre (facultatif)"
         },
         "data_description": {
           "ai_task_entity": "À choisir pour utiliser l’IA, sauf si un modèle préféré est déjà défini dans Home Assistant.",
@@ -57,7 +58,8 @@
           "categories": "Décochez ce que l’IA ne doit pas recevoir. Le poids est décoché par défaut.",
           "reports": "Vous pourrez aussi demander un rapport à tout moment avec le bouton « Rédiger un rapport ».",
           "insights": "Rédigées en même temps que le rapport, sans appel supplémentaire. Elles disparaissent après 18 heures.",
-          "bedroom_sensor": "Pour comparer vos nuits fraîches et vos nuits chaudes. Vide : rien n’apparaît sur la carte."
+          "bedroom_sensor": "Pour comparer vos nuits fraîches et vos nuits chaudes. Vide : rien n’apparaît sur la carte.",
+          "bedroom_humidity": "Même comparaison, entre nuits sèches et nuits humides. Indépendant de la température."
         }
       }
     }
@@ -72,7 +74,7 @@
         "activity": "Activité quotidienne",
         "training": "Entraînement et séances",
         "body": "Poids, composition corporelle et tension",
-        "bedroom": "Température de la chambre"
+        "bedroom": "Température et humidité de la chambre"
       }
     },
     "reports": {

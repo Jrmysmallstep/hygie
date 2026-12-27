@@ -195,13 +195,18 @@ def regularity(days: Mapping[str, Any], today: date, tz: tzinfo) -> dict[str, An
     return result
 
 
-def night_temperatures(
-    days: Mapping[str, Any], hours: list[tuple[datetime, float]]
+# name: (key kept for each night, smallest spread worth comparing)
+BEDROOM = {"temperature": ("room", 1), "humidity": ("humid", 5)}
+BEDROOM_MIN_NIGHTS = 14
+
+
+def night_averages(
+    days: Mapping[str, Any], hours: list[tuple[datetime, float]], field: str
 ) -> dict[str, float]:
-    """Average bedroom temperature of each night that has none yet."""
+    """Average bedroom reading of each night that has none yet."""
     found = {}
     for key, day in days.items():
-        if "room" in day or not day.get("bed") or not day.get("wake"):
+        if field in day or not day.get("bed") or not day.get("wake"):
             continue
         bed, wake = (datetime.fromisoformat(day[k]) for k in ("bed", "wake"))
         inside = [value for start, value in hours if bed <= start + timedelta(minutes=30) < wake]
@@ -210,33 +215,31 @@ def night_temperatures(
     return found
 
 
-BEDROOM_MIN_NIGHTS = 14
-
-
-def bedroom(days: Mapping[str, Any], today: date) -> dict[str, Any]:
-    """Compare the cooler half of the nights with the warmer half. No cause implied."""
+def bedroom(days: Mapping[str, Any], today: date, name: str = "temperature") -> dict[str, Any]:
+    """Compare the lower half of the nights with the higher half. No cause implied."""
+    field, spread = BEDROOM[name]
     first = (today - timedelta(days=2 * HISTORY_DAYS)).isoformat()
     nights = sorted(
-        (d for key, d in days.items() if key >= first and d.get("room") is not None and d.get("sleep")),
-        key=lambda d: d["room"],
+        (d for key, d in days.items() if key >= first and d.get(field) is not None and d.get("sleep")),
+        key=lambda d: d[field],
     )
     result: dict[str, Any] = {"nights": len(nights)}
     if not nights:
         return result
-    result |= {"coolest": nights[0]["room"], "warmest": nights[-1]["room"]}
-    if len(nights) < BEDROOM_MIN_NIGHTS or nights[-1]["room"] - nights[0]["room"] < 1:
+    result |= {"lowest": nights[0][field], "highest": nights[-1][field]}
+    if len(nights) < BEDROOM_MIN_NIGHTS or nights[-1][field] - nights[0][field] < spread:
         return result
     half = len(nights) // 2
-    groups = {"cool": nights[:half], "warm": nights[-half:]}
-    for name, group in groups.items():
-        result[name] = {"temperature": round(mean(d["room"] for d in group), 1)}
+    groups = {"low": nights[:half], "high": nights[-half:]}
+    for group_name, group in groups.items():
+        result[group_name] = {"average": round(mean(d[field] for d in group), 1)}
     for key in ("sleep", "gain"):
-        cool, warm = ([d[key] for d in g if d.get(key) is not None] for g in groups.values())
-        if min(len(cool), len(warm)) < 6:
+        low, high = ([d[key] for d in g if d.get(key) is not None] for g in groups.values())
+        if min(len(low), len(high)) < 6:
             continue
-        result["cool"][key], result["warm"][key] = round(mean(cool)), round(mean(warm))
-        error = (stdev(cool) ** 2 / len(cool) + stdev(warm) ** 2 / len(warm)) ** 0.5
+        result["low"][key], result["high"][key] = round(mean(low)), round(mean(high))
+        error = (stdev(low) ** 2 / len(low) + stdev(high) ** 2 / len(high)) ** 0.5
         # Two standard errors: below that, the gap is likely noise.
-        if error and abs(mean(cool) - mean(warm)) >= 2 * error:
+        if error and abs(mean(low) - mean(high)) >= 2 * error:
             result.setdefault("clear", []).append(key)
     return result

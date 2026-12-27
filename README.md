@@ -9,7 +9,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **0.5.0**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **0.5.1**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -21,7 +21,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 | **Ma normale** | Pouls, VFC, respiration, oxygène, sommeil et stress comparés à vos 4 dernières semaines |
 | **Activité** | Pas, distance, étages, calories, minutes intensives par semaine |
 | **Cœur et oxygène** | Pouls, oxymètre, respiration, tension, âge vasculaire |
-| **Sommeil** | Score, durée, phases, régularité des horaires et, si vous le voulez, effet de la température de la chambre |
+| **Sommeil** | Score, durée, phases, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
 | **Stress** | Répartition du jour et tendance sur 4 semaines |
 | **Entraînement** | Statut, VFC, VO₂ max, âge physique, charge et équilibre de charge |
 | **Corps** | Poids, masse grasse et musculaire, évolution sur 30 jours |
@@ -109,10 +109,10 @@ Hygie calcule votre plage habituelle sur les quatre dernières semaines (moyenne
 
 ## La chambre (facultatif)
 
-Dans **Hygie > Configurer**, choisissez le capteur de température de la chambre. Hygie compare alors la moitié la plus fraîche de vos nuits à la plus chaude : durée de sommeil et gain de Body Battery.
+Dans **Hygie > Configurer**, choisissez un capteur de température, un capteur d'humidité, ou les deux. Hygie compare alors vos nuits les plus fraîches aux plus chaudes, et les plus sèches aux plus humides : durée de sommeil et gain de Body Battery.
 
-- Les nuits passées sont reprises des statistiques de Home Assistant, si le capteur en a.
-- Il faut 14 nuits et au moins 1 °C d'écart. Hygie ne parle de différence que si elle dépasse le bruit habituel des mesures.
+- Les nuits passées sont reprises des statistiques de Home Assistant, si les capteurs en ont.
+- Il faut 14 nuits, et au moins 1 °C ou 5 points d'humidité d'écart. Hygie ne parle de différence que si elle dépasse le bruit habituel des mesures.
 - C'est une comparaison, pas une preuve : la saison, les horaires ou le sport jouent aussi.
 - Sans capteur choisi, rien n'apparaît. La donnée est décochée par défaut pour l'IA.
 
@@ -128,7 +128,7 @@ Vous obtenez un rapport le matin, après une séance ou le dimanche soir, et une
 ## Vie privée
 
 - Rien n'est envoyé à une IA tant que l'interrupteur est éteint.
-- Vous choisissez les catégories transmises. **Le poids, la tension et la température de la chambre sont décochés par défaut.**
+- Vous choisissez les catégories transmises. **Le poids, la tension et l'air de la chambre sont décochés par défaut.**
 - Votre nom, le nom de vos séances, les lieux et les tracés GPS ne sont jamais envoyés.
 - Avec un service en ligne, les données cochées quittent votre domicile et suivent les conditions de ce fournisseur.
 - Les autres utilisateurs de votre Home Assistant peuvent voir ces capteurs, même si la carte leur est masquée.

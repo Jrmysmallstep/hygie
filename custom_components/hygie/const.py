@@ -3,13 +3,14 @@
 from homeassistant.const import Platform
 
 DOMAIN = "hygie"
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONF_GARMIN_DEVICE = "garmin_device"
 CONF_WITHINGS_DEVICE = "withings_device"
 CONF_AI_TASK_ENTITY = "ai_task_entity"
 CONF_BEDROOM_SENSOR = "bedroom_sensor"
+CONF_BEDROOM_HUMIDITY = "bedroom_humidity"
 CONF_CATEGORIES = "categories"
 CONF_INSIGHTS = "insights"
 CONF_REPORTS = "reports"

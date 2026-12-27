@@ -18,13 +18,13 @@ from homeassistant.util import dt as dt_util
 
 from .analysis import Day, Session, analyse, parse_sessions, training_load
 from .const import (
-    CONF_AI_TASK_ENTITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
+    CONF_AI_TASK_ENTITY, CONF_BEDROOM_HUMIDITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
     CONF_NOTIFY_ENTITY, CONF_REPORTS, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES,
     DEFAULT_MORNING_TIME, DOMAIN, REPORT_ACTIVITY, REPORT_MANUAL, REPORT_MORNING,
     REPORT_WEEKLY, REPORTS,
 )
 from .history import (
-    DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, missing_days, night_temperatures,
+    BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, missing_days, night_averages,
     parse_day, public_history, recent_events, regularity, trends,
 )
 from .report import build_data, build_instructions, build_structure, parse_answer
@@ -187,27 +187,41 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         data.history, data.events = public_history(days, today), recent_events(days, today)
         data.usual = compared_with_usual(days, today)
         data.regularity = regularity(days, today, dt_util.get_default_time_zone())
-        data.bedroom = bedroom(days, today) if self._bedroom_sensor else None
+        data.bedroom = self._bedroom()
 
     @property
-    def _bedroom_sensor(self) -> str | None:
-        return self.config_entry.options.get(CONF_BEDROOM_SENSOR)
+    def _bedroom_sensors(self) -> dict[str, str]:
+        """Only what the person chose: neither, one or both."""
+        options = self.config_entry.options
+        chosen = {
+            "temperature": options.get(CONF_BEDROOM_SENSOR), "humidity": options.get(CONF_BEDROOM_HUMIDITY),
+        }
+        return {name: entity_id for name, entity_id in chosen.items() if entity_id}
+
+    def _bedroom(self) -> dict[str, Any] | None:
+        today = dt_util.now().date()
+        return {name: bedroom(self._days, today, name) for name in self._bedroom_sensors} or None
 
     async def _async_read_bedroom(self, force: bool = False) -> None:
-        """Optional: temperature of each night, from Home Assistant's own statistics."""
-        sensor, now = self._bedroom_sensor, dt_util.utcnow()
-        if self.memory.get("bedroom_sensor") != sensor:
-            self.memory["bedroom_sensor"] = sensor
-            for day in self._days.values():
-                day.pop("room", None)
+        """Optional: bedroom readings of each night, from Home Assistant's own statistics."""
+        sensors, now = self._bedroom_sensors, dt_util.utcnow()
+        before = self.memory.get("bedroom_sensors", {})
+        if before != sensors:
+            self.memory["bedroom_sensors"] = sensors
+            for name, (field_name, _) in BEDROOM.items():
+                if before.get(name) != sensors.get(name):
+                    for day in self._days.values():
+                        day.pop(field_name, None)
             self._save()
             force = True
-        if sensor is None or "recorder" not in self.hass.config.components:
+        if not sensors or "recorder" not in self.hass.config.components:
             return
         if not force and self._room_read_at and now - self._room_read_at < timedelta(hours=1):
             return
         self._room_read_at = now
-        if not any(d.get("bed") and "room" not in d for d in self._days.values()):
+        if not any(
+            d.get("bed") and BEDROOM[name][0] not in d for d in self._days.values() for name in sensors
+        ):
             return
         from homeassistant.components.recorder import get_instance  # noqa: PLC0415
         from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
@@ -217,17 +231,19 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         try:
             stats = await get_instance(self.hass).async_add_executor_job(
                 statistics_during_period, self.hass, now - timedelta(days=2 * HISTORY_DAYS), None,
-                {sensor}, "hour", {"temperature": "°C"}, {"mean"},
+                set(sensors.values()), "hour", {"temperature": "°C"}, {"mean"},
             )
         except Exception:  # noqa: BLE001 - optional extra
             _LOGGER.debug("Bedroom history unavailable", exc_info=True)
             return
-        hours = [
-            (dt_util.utc_from_timestamp(row["start"]), row["mean"])
-            for row in stats.get(sensor, []) if row.get("mean") is not None
-        ]
-        for key, value in night_temperatures(self._days, hours).items():
-            self._days[key]["room"] = value
+        for name, sensor in sensors.items():
+            hours = [
+                (dt_util.utc_from_timestamp(row["start"]), row["mean"])
+                for row in stats.get(sensor, []) if row.get("mean") is not None
+            ]
+            field_name = BEDROOM[name][0]
+            for key, value in night_averages(self._days, hours, field_name).items():
+                self._days[key][field_name] = value
         self._save()
 
     @callback
@@ -439,8 +455,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             },
             "sleep_regularity_minutes": "sleep" in allowed
             and regularity(self._days, now.date(), dt_util.get_default_time_zone()),
-            "bedroom_temperature_and_sleep": "bedroom" in allowed
-            and self._bedroom_sensor and bedroom(self._days, now.date()),
+            "bedroom_and_sleep": "bedroom" in allowed and self._bedroom(),
         }
         payload |= {key: value for key, value in extras.items() if value}
         insights = options.get(CONF_INSIGHTS, True)
