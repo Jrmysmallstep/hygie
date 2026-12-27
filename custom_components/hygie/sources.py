@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 GARMIN = "garmin_connect"
 WITHINGS = "withings"
@@ -44,12 +44,17 @@ _RENAMED = {"body_fat": "fat_ratio"}
 
 def find_sources(hass: HomeAssistant, devices: dict[str, str | None]) -> dict[str, str]:
     """Return {common key: entity_id}. Later platforms in `devices` take priority."""
-    registry = er.async_get(hass)
+    registry, device_registry = er.async_get(hass), dr.async_get(hass)
     found: dict[str, str] = {}
     for platform, device_id in devices.items():
         if not device_id:
             continue
-        for entry in er.async_entries_for_device(registry, device_id):
+        # One account can have several devices (person, scale, blood pressure monitor).
+        # Any of them leads to the account, so picking "the wrong one" still works.
+        if (device := device_registry.async_get(device_id)) is None:
+            continue
+        account = getattr(device, "config_entry_id", None) or next(iter(device.config_entries))
+        for entry in er.async_entries_for_config_entry(registry, account):
             if entry.platform != platform or entry.domain != "sensor":
                 continue
             if key := ADAPTERS[platform](entry):

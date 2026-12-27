@@ -169,3 +169,12 @@ async def test_config_flow(hass, person):
     done = await hass.config_entries.options.async_configure(options["flow_id"],
         {"categories": ["sleep"], "reports": ["weekly"], "morning_time": "07:30:00"})
     assert done["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_any_device_of_the_account_works(hass, person):
+    """Withings lists the scale next to the person; both must lead to the weight."""
+    devices = dr.async_get(hass)
+    account = hass.config_entries.async_entries("withings")[0].entry_id
+    scale = devices.async_get_or_create(config_entry_id=account, identifiers={("withings", "scale")})
+    entry = await setup(hass, {**person, "withings": scale.id})
+    assert entry.runtime_data.data.sources["weight"] == "sensor.withings_u_weight_kg"
