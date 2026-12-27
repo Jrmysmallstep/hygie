@@ -190,3 +190,11 @@ async def test_missing_model_is_explained(hass, person):
     with pytest.raises(ServiceValidationError) as error:
         await entry.runtime_data.async_generate_now()
     assert error.value.translation_key == "no_model"
+
+
+def test_durations_are_readable():
+    from custom_components.hygie.report import _readable
+
+    assert _readable(552.0, "min") == "9 h 12"
+    assert _readable(45.0, "min") == "45 min"
+    assert _readable("balanced", None) == "balanced"

@@ -27,19 +27,30 @@ _TASK = {
 _RULES = {
     "fr": (
         "Réponds en français, en tutoyant, en {words} mots au maximum, en texte simple sans titre ni mise en forme. "
-        "Utilise uniquement les données ci-dessous : n'invente aucun chiffre et signale ce qui manque si c'est important. "
-        "Ne pose aucun diagnostic, ne parle ni de maladie ni de traitement. "
-        "Une mesure isolée de montre peut être fausse : ne dramatise pas. "
+        "Utilise uniquement les données ci-dessous, sans inventer de chiffre ni réclamer de données absentes. "
+        "Ne récite pas les chiffres : retiens les deux ou trois qui comptent et explique ce qu'ils changent pour la suite. "
+        "Écris les durées en heures et minutes, et garde le terme « Body Battery ». "
+        "Tiens compte de l'heure : après 20 h, conseille pour la soirée et le lendemain, jamais une séance le soir même. "
+        "Ne pose aucun diagnostic. Face à une mesure inhabituelle, ne l'interprète pas, n'alarme pas et ne rassure pas non plus. "
         "Ta suggestion ne doit pas être plus intense que « suggested_effort »."
     ),
     "en": (
         "Answer in English, in at most {words} words, as plain text without headings or formatting. "
-        "Use only the data below: never invent a number, and mention what is missing if it matters. "
-        "Give no diagnosis and do not mention illness or treatment. "
-        "A single watch reading can be wrong: do not dramatise. "
+        "Use only the data below, without inventing numbers or asking for missing data. "
+        "Do not recite the figures: pick the two or three that matter and explain what they change. "
+        "Write durations in hours and minutes, and keep the term Body Battery. "
+        "Mind the time: after 8 pm, advise for the evening and the next day, never a session that same evening. "
+        "Give no diagnosis. If a reading is unusual, do not interpret it, and neither alarm nor reassure. "
         "Your suggestion must not be more intense than suggested_effort."
     ),
 }
+
+
+def _readable(value: Any, unit: str | None) -> Any:
+    """Write durations the way people read them."""
+    if unit == "min" and isinstance(value, int | float) and value >= 60:
+        return f"{int(value // 60)} h {round(value % 60):02d}"
+    return f"{value:g} {unit}" if unit and isinstance(value, int | float) else value
 
 
 def build_data(
@@ -59,8 +70,7 @@ def build_data(
         block = {}
         for key in keys:
             if (value := values.get(key)) is not None:
-                unit = units.get(key)
-                block[key] = f"{value} {unit}" if unit else value
+                block[key] = _readable(value, units.get(key))
         if category == "body" and weight_trend is not None:
             block["weight_change_30_days"] = f"{weight_trend:+.1f} kg"
         if block:

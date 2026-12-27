@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "hygie"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONF_GARMIN_DEVICE = "garmin_device"
@@ -34,8 +34,8 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
         "hrv_weekly_avg",
     ),
     "heart": (
-        "resting_heart_rate", "last_7_days_avg_resting_heart_rate", "latest_spo2",
-        "lowest_spo2", "avg_sleep_respiration",
+        "resting_heart_rate", "last_7_days_avg_resting_heart_rate", "avg_spo2",
+        "avg_sleep_respiration",
     ),
     "stress": ("avg_stress_level", "stress_qualifier", "high_stress_duration"),
     "activity": (

@@ -1,6 +1,6 @@
-/* Carte Hygie 0.1.2 */
+/* Carte Hygie 0.1.3 */
 (() => {
-  const VERSION = '0.1.2';
+  const VERSION = '0.1.3';
   const SECTIONS = [['forme','Forme du jour'],['rapport','Rapport IA'],['activite','Activité'],['coeur','Cœur et oxygène'],['sommeil','Sommeil'],['stress','Stress'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;

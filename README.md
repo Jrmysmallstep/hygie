@@ -2,7 +2,7 @@
 
 **Votre santé et votre sport en un coup d'œil dans Home Assistant.** Hygie réunit les mesures de votre montre et de votre balance, propose un niveau d'effort pour la journée et peut faire rédiger un rapport par une IA, si vous le souhaitez.
 
-Version **0.1.2**, première version de test. Projet communautaire, sans lien avec Garmin, Withings ou Home Assistant.
+Version **0.1.3**, première version de test. Projet communautaire, sans lien avec Garmin, Withings ou Home Assistant.
 
 ## Sources
 
