@@ -1,0 +1,125 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ajouter une personne",
+        "description": "Hygie lit les capteurs d’intégrations déjà installées. Choisissez au moins un compte.",
+        "data": {
+          "name": "Prénom",
+          "garmin_device": "Compte Garmin Connect",
+          "withings_device": "Compte Withings"
+        }
+      },
+      "reconfigure": {
+        "title": "Modifier les sources",
+        "data": {
+          "garmin_device": "Compte Garmin Connect",
+          "withings_device": "Compte Withings"
+        }
+      }
+    },
+    "error": {
+      "no_source": "Choisissez au moins un compte.",
+      "no_name": "Indiquez un prénom."
+    },
+    "abort": {
+      "reconfigure_successful": "Les sources ont été mises à jour."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Analyse IA et rapports",
+        "description": "Rien n’est envoyé tant que l’interrupteur « Analyse IA » est éteint. Une fois allumé, les données cochées sont transmises au modèle choisi. S’il s’agit d’un service en ligne, elles quittent votre domicile. Les noms, les lieux et les tracés GPS ne sont jamais envoyés.",
+        "data": {
+          "ai_task_entity": "Modèle d’IA",
+          "categories": "Données transmises à l’IA",
+          "reports": "Rapports automatiques",
+          "morning_time": "Heure du rapport du matin",
+          "notify_entity": "Envoyer le rapport à"
+        },
+        "data_description": {
+          "ai_task_entity": "Vide : le modèle préféré de Home Assistant est utilisé.",
+          "morning_time": "Le rapport attend la synchronisation de la nuit, pendant deux heures au plus.",
+          "notify_entity": "Le texte peut s’afficher sur l’écran verrouillé du téléphone."
+        }
+      }
+    }
+  },
+  "selector": {
+    "categories": {
+      "options": {
+        "sleep": "Sommeil",
+        "recovery": "Récupération et VFC",
+        "heart": "Cœur, oxygène et respiration",
+        "stress": "Stress",
+        "activity": "Activité quotidienne",
+        "training": "Entraînement et séances",
+        "body": "Poids et composition corporelle"
+      }
+    },
+    "reports": {
+      "options": {
+        "morning": "Le matin",
+        "activity": "Après une séance",
+        "weekly": "Le dimanche soir"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "form": {
+        "name": "Forme du jour",
+        "state": {
+          "rest": "Repos",
+          "light": "Séance légère",
+          "moderate": "Séance modérée",
+          "sustained": "Séance soutenue"
+        }
+      },
+      "report": {
+        "name": "Rapport IA"
+      },
+      "sessions_7d": {
+        "name": "Séances sur 7 jours",
+        "unit_of_measurement": "séances"
+      },
+      "minutes_7d": {
+        "name": "Temps de sport sur 7 jours"
+      },
+      "load_7d": {
+        "name": "Charge sur 7 jours"
+      },
+      "days_since_session": {
+        "name": "Jours depuis la dernière séance"
+      },
+      "weight_trend": {
+        "name": "Évolution du poids sur 30 jours"
+      }
+    },
+    "switch": {
+      "ai": {
+        "name": "Analyse IA"
+      }
+    },
+    "button": {
+      "generate_report": {
+        "name": "Rédiger un rapport"
+      }
+    }
+  },
+  "exceptions": {
+    "ai_disabled": {
+      "message": "Allumez d’abord l’interrupteur « Analyse IA »."
+    },
+    "already_running": {
+      "message": "Un rapport est déjà en cours de rédaction."
+    },
+    "no_data": {
+      "message": "Aucune donnée de santé n’est disponible pour le moment."
+    },
+    "empty_answer": {
+      "message": "L’IA n’a renvoyé aucun texte."
+    }
+  }
+}

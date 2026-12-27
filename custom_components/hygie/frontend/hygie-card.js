@@ -1,0 +1,167 @@
+/* Carte Hygie 0.1.0 */
+(() => {
+  const VERSION = '0.1.0';
+  const SECTIONS = [['forme','Forme du jour'],['rapport','Rapport IA'],['activite','Activité'],['coeur','Cœur et oxygène'],['sommeil','Sommeil'],['stress','Stress'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
+  const fmt = (v, d = 0) => v == null ? '–' : v.toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
+  const hm = m => m == null ? '–' : m < 60 ? `${Math.round(m)} min` : `${Math.floor(Math.round(m) / 60)} h ${String(Math.round(m) % 60).padStart(2, '0')}`;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  const TRAIN = {peaking:['Pic de forme','calm'],productive:['Productif','calm'],maintaining:['Maintien','calm'],recovery:['Récupération','cold'],unproductive:['Non productif','level2'],detraining:['Désentraînement','level1'],overreaching:['Surcharge','level3'],strained:['Sous tension','level2'],paused:['En pause','cold'],no_status:['Pas encore de statut','none']};
+  const HRV = {balanced:['Équilibré','calm'],unbalanced:['Déséquilibré','level2'],low:['Bas','level3'],poor:['Faible','level3']};
+  const STRESS = {calm:['Calme','calm'],balanced:['Équilibré','calm'],stressful:['Stressant','level2'],very_stressful:['Très stressant','level3']};
+  const SLEEPQ = {excellent:['Excellent','calm'],good:['Bon','calm'],fair:['Correct','level1'],poor:['Faible','level3']};
+  const SPORT = [[/mountain|mtb|gravel|cycl|bik/, 'bike', 'Vélo'], [/strength|fitness_equipment/, 'dumbbell', 'Musculation'], [/hik/, 'hiking', 'Randonnée'], [/walk/, 'walk', 'Marche'], [/run/, 'run', 'Course'], [/ski|snowboard/, 'ski', 'Ski'], [/swim/, 'swim', 'Natation'], [/yoga|pilates|breath/, 'yoga', 'Yoga']];
+
+  const LEVEL = {rest:'Priorité au repos aujourd’hui',light:'Reste sur une séance légère',moderate:'Une séance modérée convient bien',sustained:'Une séance soutenue est envisageable'};
+  const WHY = {high_readiness:'bonne préparation',medium_readiness:'préparation moyenne',low_readiness:'préparation basse',high_battery:'bonnes réserves',medium_battery:'réserves moyennes',low_battery:'réserves basses',high_sleep:'bonne nuit',medium_sleep:'nuit moyenne',low_sleep:'mauvaise nuit',recovery_time:'récupération encore en cours',hard_session_24h:'séance intense il y a moins de 24 heures',hard_session_48h:'séance intense il y a moins de deux jours',short_sleep:'sommeil insuffisant',low_hrv:'VFC sous ta plage habituelle',overload:'charge d’entraînement élevée',empty_battery:'Body Battery presque vide',long_break:'reprise progressive après une longue pause'};
+  const KIND = {morning:'Rapport du matin',activity:'Après la séance',weekly:'Bilan de la semaine',manual:'Rapport'};
+
+  const CSS = `
+  :host{display:block;color:var(--primary-text-color,#26334b);font-family:var(--paper-font-body1_-_font-family,inherit);
+    --fg:var(--primary-text-color,#26334b);--fg2:var(--secondary-text-color,#5f6880);--line:var(--divider-color,#dde1e9);
+    --wind:var(--hestia-wind-color,var(--niak-wind-color,oklch(.8 .07 250)));--calm:var(--hestia-calm-color,var(--niak-calm-color,oklch(.83 .075 150)));
+    --heat:var(--hestia-heat-color,var(--niak-heat-color,oklch(.83 .085 42)));--cold:var(--hestia-cold-color,var(--niak-cold-color,oklch(.85 .05 220)));
+    --level1:var(--hestia-level1-color,var(--niak-level1-color,oklch(.88 .1 96)));--level2:var(--hestia-level2-color,var(--niak-level2-color,oklch(.81 .105 64)));
+    --level3:var(--hestia-level3-color,var(--niak-level3-color,oklch(.74 .115 18)));--none:var(--fg2)}
+  ha-card{display:block;container-type:inline-size;overflow:hidden;border-radius:var(--ha-card-border-radius,14px);background:color-mix(in srgb,var(--primary-background-color,#fff) 72%,transparent);backdrop-filter:blur(12px) saturate(1.15);-webkit-backdrop-filter:blur(12px) saturate(1.15)}
+  ha-card.theme{background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:none;-webkit-backdrop-filter:none}
+  section{padding:18px 22px;border-top:1px solid var(--line);display:grid;gap:14px;min-width:0}
+  section:first-child{border-top:0}
+  .h{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:750;letter-spacing:-.1px}
+  .h ha-icon{--mdc-icon-size:20px;color:var(--fg2)}
+  .h .r{margin-left:auto;font-size:13px;font-weight:600}
+  .hero{display:grid;grid-template-columns:minmax(210px,36%) minmax(0,1fr);gap:26px;align-items:center;padding:22px}
+  .big{cursor:pointer;display:grid;gap:9px}.big .n{font-size:66px;line-height:1;font-weight:780;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+  .big .n small{font-size:20px;font-weight:450;letter-spacing:0;color:var(--fg2)}
+  .t{font-size:13px;color:var(--fg2)}
+  .bar{height:9px;border-radius:9px;background:color-mix(in srgb,var(--fg) 11%,transparent);overflow:hidden;display:flex}
+  .bar i{display:block;height:100%;background:var(--c)}
+  .phrase{font-size:18px;line-height:1.45;font-weight:600;margin:0;text-wrap:pretty}
+  .why{margin:5px 0 0;font-size:14px;line-height:1.5;color:var(--fg2)}
+  .act{font:inherit;font-size:13px;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}.act[disabled]{opacity:.6;cursor:default}
+  .tags{display:flex;flex-wrap:wrap;gap:8px}
+  .tag{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 12px;font-size:13px;background:color-mix(in srgb,var(--c) 24%,transparent);cursor:pointer}
+  .tag b{font-weight:750}
+  .g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 18px}
+  .m{cursor:pointer;min-width:0;display:grid;gap:3px;align-content:start}
+  .m .v{font-size:23px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums}
+  .m .v small{font-size:13px;font-weight:500;color:var(--fg2)}
+  .m .v.txt{font-size:18px;line-height:1.5}
+  .m .bar{height:5px;margin-top:4px}
+  .s{font-size:12px;color:var(--fg2)}
+  .leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--fg2)}.leg b{color:var(--fg);font-weight:700}
+  .leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}
+  .row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
+  .row ha-icon{--mdc-icon-size:21px;color:var(--fg2)}.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+  .row .e{text-align:right;font-variant-numeric:tabular-nums}
+  .rap{margin:0;font-size:15px;line-height:1.6;max-width:72ch;white-space:pre-line}
+  svg.sp{width:100%;height:62px;display:block;overflow:visible}
+  .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:center}
+  .body .g{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .empty{font-size:14px;line-height:1.55;color:var(--fg2)}
+  [data-e]:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px;border-radius:6px}
+  @container(max-width:560px){section{padding:16px}.hero{grid-template-columns:1fr;gap:18px;padding:18px 16px}.g{grid-template-columns:repeat(2,minmax(0,1fr))}.body{grid-template-columns:1fr;gap:16px}.phrase{font-size:17px}}`;
+
+  class HygieCard extends HTMLElement {
+    constructor() { super(); this.attachShadow({mode:'open'}); this._hist = {}; this._sig = '';
+      const open = ev => { if (ev.target.closest?.('[data-gen]')) { if (ev.type === 'click') this._generate(); return; } const el = ev.target.closest?.('[data-e]'); if (el?.dataset.e) this.dispatchEvent(new CustomEvent('hass-more-info', {bubbles:true, composed:true, detail:{entityId:el.dataset.e}})); };
+      this.shadowRoot.addEventListener('click', open);
+      this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { if (e.target.closest?.('[data-e]')) e.preventDefault(); open(e); } }); }
+    static getStubConfig() { return {title:'Santé'}; }
+    static getConfigForm() { return {schema:[{name:'title',selector:{text:{}}},{name:'sections',selector:{select:{multiple:true,options:SECTIONS.map(([value,label])=>({value,label}))}}},{name:'profile',selector:{entity:{integration:'hygie',domain:'sensor',device_class:'enum'}}},{name:'background_mode',selector:{select:{options:[{value:'glass',label:'Verre'},{value:'theme',label:'Fond du thème'}]}}}],
+      computeLabel:s=>({title:'Titre',sections:'Sections affichées',profile:'Personne (capteur Forme du jour)',background_mode:'Fond'}[s.name]||s.name)}; }
+    setConfig(c) { if (c.sections && !Array.isArray(c.sections)) throw new Error('« sections » doit être une liste'); this._c = {title:'Santé', background_mode:'glass', entities:{}, ...c}; this._sig = ''; this._map = null; if (this._hass) this.hass = this._hass; }
+    getCardSize() { return 14; }
+    getGridOptions() { return {columns:12, min_columns:6}; }
+    set hass(h) {
+      this._hass = h; if (!this._c) return;
+      if (this._reg !== h.entities || !this._map) { this._reg = h.entities; this._discover(); }
+      this._map = this._sources();
+      const ids = [...new Set([...Object.values(this._map), ...Object.values(this._own)])];
+      const sig = ids.map(i => h.states[i]?.last_updated).join('|');
+      if (sig === this._sig && this._drawn) return;
+      this._sig = sig; this._render(); this._loadHistory();
+    }
+    _discover() {
+      const c = this._c, list = Object.entries(this._hass.entities || {}).filter(([, e]) => e.platform === 'hygie');
+      const form = c.profile || list.find(([, e]) => e.translation_key === 'form')?.[0];
+      const dev = this._hass.entities?.[form]?.device_id;
+      this._form = form; this._own = {};
+      for (const [id, e] of list) if (e.device_id === dev) this._own[e.translation_key] = id;
+    }
+    _sources() { return {...(this._hass.states[this._form]?.attributes.sources || {}), ...this._c.entities}; }
+    _s(k) { const id = this._map[k], s = id && this._hass.states[id]; return s && !['unknown','unavailable',''].includes(s.state) ? s : null; }
+    _n(k) { const s = this._s(k); if (!s) return null; const v = parseFloat(s.state); return Number.isFinite(v) ? v : null; }
+    _min(k) { const v = this._n(k); if (v == null) return null; const u = this._s(k).attributes.unit_of_measurement; return u === 'h' ? v * 60 : u === 's' ? v / 60 : v; }
+    _pick(...ks) { return ks.find(k => this._n(k) != null) || ks[0]; }
+    _a(k) { const id = this._map[k]; return id ? ` data-e="${esc(id)}" tabindex="0" role="button"` : ''; }
+    _m(k, label, val, unit = '', sub = '', bar = null, txt = false) {
+      return val == null || val === '–' ? '' : `<div class="m"${this._a(k)}><span class="t">${label}</span><span class="v${txt ? ' txt' : ''}">${val}${unit ? ` <small>${unit}</small>` : ''}</span>${sub ? `<span class="s">${sub}</span>` : ''}${bar ? `<span class="bar" style="--c:var(--${bar[1]})"><i style="width:${clamp(bar[0],0,100)}%"></i></span>` : ''}</div>`; }
+    _sec(ic, title, body, right = '') { return body.trim() ? `<section><div class="h">${icon(ic)}${title}${right ? `<span class="r">${right}</span>` : ''}</div>${body}</section>` : ''; }
+    _stack(parts) { const p = parts.filter(x => x[1] > 0), tot = p.reduce((a, x) => a + x[1], 0); return tot ? `<div class="bar">${p.map(x => `<i style="--c:${x[2]};width:${x[1] / tot * 100}%"></i>`).join('')}</div><div class="leg">${p.map(x => `<span style="--c:${x[2]}">${x[0]} <b>${hm(x[1])}</b></span>`).join('')}</div>` : ''; }
+    _spark(k) { const d = this._hist[k]; if (!d || d.length < 2) return ''; const v = d.map(x => x.v), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1, t0 = d[0].t, dt = d.at(-1).t - t0 || 1;
+      const p = d.map(x => `${((x.t - t0) / dt * 300).toFixed(1)},${(54 - (x.v - lo) / r * 46).toFixed(1)}`);
+      return `<svg class="sp" viewBox="0 0 300 62" preserveAspectRatio="none" role="img" aria-label="Évolution sur 30 jours, de ${fmt(v[0],1)} à ${fmt(v.at(-1),1)}"><polyline points="${p.join(' ')}" fill="none" stroke="var(--wind)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`; }
+
+    _forme() {
+      const bb = this._n('body_battery_most_recent'), rk = this._pick('training_readiness','morning_training_readiness'), rd = this._n(rk), sl = this._n('sleep_score'), hrv = HRV[this._s('hrv_status')?.state], rec = this._min('recovery_time');
+      if ([bb, rd, sl].every(x => x == null)) return '';
+      const col = v => v >= 60 ? 'calm' : v >= 30 ? 'level1' : 'level3';
+      const lv = LEVEL[this._hass.states[this._form]?.state], why = (this._hass.states[this._form]?.attributes.reasons || []).map(r => WHY[r]).filter(Boolean);
+      const phrase = lv ? `${lv}.` : '';
+      const tag = (k, l, v, c) => `<span class="tag" style="--c:var(--${c})"${this._a(k)}>${l} <b>${v}</b></span>`;
+      const main = bb != null ? ['body_battery_most_recent','Body Battery',bb] : rd != null ? [rk,'Préparation',rd] : ['sleep_score','Score de sommeil',sl];
+      return `<section><div class="h">${icon('heart-pulse')}${esc(this._c.title)}</div><div class="hero" style="padding:0"><div class="big"${this._a(main[0])}><span class="t">${main[1]}</span><span class="n">${fmt(main[2])}<small> / 100</small></span><span class="bar" style="--c:var(--${col(main[2])})"><i style="width:${clamp(main[2],0,100)}%"></i></span>${bb != null && this._n('body_battery_charged') != null ? `<span class="s">+${fmt(this._n('body_battery_charged'))} rechargé, −${fmt(this._n('body_battery_drained'))} dépensé</span>` : ''}</div>
+      <div style="display:grid;gap:14px"><div><p class="phrase">${phrase}</p>${why.length ? `<p class="why">${why.join(', ').replace(/^./, x => x.toUpperCase())}.</p>` : ''}</div><div class="tags">${rd != null ? tag(rk,'Préparation',fmt(rd),col(rd)) : ''}${sl != null ? tag('sleep_score','Sommeil',fmt(sl),sl >= 80 ? 'calm' : sl >= 60 ? 'level1' : 'level3') : ''}${hrv ? tag('hrv_status','VFC',hrv[0],hrv[1]) : ''}${rec != null ? tag('recovery_time','Récupération',hm(rec),rec > 2160 ? 'level2' : 'cold') : ''}</div></div></div></section>`; }
+    _rapport() {
+      if (this._hass.states[this._own.ai]?.state !== 'on') return '';
+      const s = this._hass.states[this._own.report], t = s?.attributes.text, at = t && new Date(s.state);
+      const btn = this._own.generate_report ? `<button class="act" data-gen${this._busy ? ' disabled' : ''}>${this._busy ? 'Rédaction…' : 'Actualiser'}</button>` : '';
+      return this._sec('text-box-outline', KIND[s?.attributes.kind] || 'Rapport IA', `<p class="rap">${this._err ? esc(this._err) : t ? esc(t) : 'Aucun rapport pour le moment.'}</p>${at && !isNaN(at) ? `<span class="s">Rédigé par IA ${at.toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit'})}. Ce n’est pas un avis médical.</span>` : ''}`, btn);
+    }
+    async _generate() {
+      if (this._busy) return; this._busy = true; this._err = ''; this._render();
+      try { await this._hass.callService('button', 'press', {entity_id:this._own.generate_report}); }
+      catch (e) { this._err = `Le rapport n’a pas pu être rédigé : ${e.message || 'erreur inconnue'}`; }
+      this._busy = false; this._render();
+    }
+    _activite() { const st = this._n('total_steps'), go = this._n('daily_step_goal'), d = this._n('total_distance'), du = this._s('total_distance')?.attributes.unit_of_measurement, im = this._min('total_intensity_minutes'), ig = this._min('intensity_goal');
+      return this._sec('walk','Activité',`<div class="g">${this._m('total_steps','Pas',fmt(st),'',go ? `objectif ${fmt(go)}` : '',go && st != null ? [st/go*100,'calm'] : null)}${this._m('total_distance','Distance',fmt(d == null ? null : du === 'm' ? d/1000 : d,1),'km')}${this._m('active_calories','Calories actives',fmt(this._n('active_calories')),'kcal')}${this._m('total_intensity_minutes','Minutes intensives',fmt(im),'min',ig ? `aujourd’hui, objectif ${fmt(ig)} par semaine` : '')}</div>`.replace('<div class="g"></div>','')); }
+    _coeur() { const a7 = this._n('last_7_days_avg_resting_heart_rate'), lo = this._n('min_heart_rate'), hi = this._n('max_heart_rate'), ls = this._n('lowest_spo2'), sk = this._pick('latest_spo2','avg_spo2');
+      return this._sec('heart-outline','Cœur et oxygène',`<div class="g">${this._m('resting_heart_rate','Au repos',fmt(this._n('resting_heart_rate')),'bpm',a7 != null ? `moyenne 7 jours : ${fmt(a7)}` : '')}${this._m('latest_heart_rate','Dernière mesure',fmt(this._n('latest_heart_rate')),'bpm',lo != null && hi != null ? `de ${fmt(lo)} à ${fmt(hi)} aujourd’hui` : '')}${this._m(sk,'Oxymètre (SpO₂)',fmt(this._n(sk)),'%',ls != null ? `minimum ${fmt(ls)} %` : '')}${this._m('latest_respiration','Respiration',fmt(this._n('latest_respiration')),'par min')}</div>`.replace('<div class="g"></div>','')); }
+    _sommeil() { const sc = this._n('sleep_score'), q = SLEEPQ[String(this._s('sleep_score')?.attributes.qualifier || '').toLowerCase()], du = this._min(this._pick('sleep_duration','sleeping_time')), ne = this._min('sleep_need');
+      const w = this._stack([['Profond',this._min('deep_sleep'),'var(--wind)'],['Léger',this._min('light_sleep'),'var(--cold)'],['Paradoxal',this._min('rem_sleep'),'var(--calm)'],['Éveillé',this._min('awake_sleep'),'var(--level2)']]);
+      const g = this._m('sleep_score','Score',fmt(sc),'/ 100',q ? q[0] : '') + this._m(this._pick('sleep_duration','sleeping_time'),'Durée',hm(du),'',ne ? `besoin ${hm(ne)}` : '') + this._m('avg_sleep_heart_rate','Pouls moyen',fmt(this._n('avg_sleep_heart_rate')),'bpm') + this._m('sleep_body_battery_change','Body Battery',this._n('sleep_body_battery_change') == null ? null : (this._n('sleep_body_battery_change') > 0 ? '+' : '') + fmt(this._n('sleep_body_battery_change')),'','gagné cette nuit');
+      return this._sec('weather-night','Sommeil',(g ? `<div class="g">${g}</div>` : '') + w); }
+    _stress() { const q = STRESS[this._s('stress_qualifier')?.state], a = this._n('avg_stress_level');
+      return this._sec('head-heart-outline','Stress',this._stack([['Repos',this._min('rest_stress_duration'),'var(--cold)'],['Faible',this._min('low_stress_duration'),'var(--level1)'],['Moyen',this._min('medium_stress_duration'),'var(--level2)'],['Élevé',this._min('high_stress_duration'),'var(--level3)']]),[a != null && `moyenne ${fmt(a)}`,q?.[0]].filter(Boolean).join(', ')); }
+    _entrainement() { const t = TRAIN[this._s('training_status')?.state], h = HRV[this._s('hrv_status')?.state], n = this._n('hrv_last_night_avg'), w = this._n('hrv_weekly_avg'), b = this._s('hrv_baseline')?.attributes || {}, vk = this._pick('vo2_max','vo2_max_cycling'), fa = this._n('fitness_age'), ca = this._n('chronological_age');
+      const base = b.balancedLow && b.balancedUpper ? `, plage ${b.balancedLow}–${b.balancedUpper}` : '';
+      return this._sec('chart-timeline-variant','Entraînement',`<div class="g">${t && this._s('training_status').state !== 'no_status' ? this._m('training_status','Statut',t[0],'','',null,true) : ''}${h ? this._m('hrv_status','Statut VFC',h[0],'',[n != null && `nuit ${fmt(n)} ms`,w != null && `7 jours ${fmt(w)} ms`].filter(Boolean).join(', ') + base,null,true) : ''}${this._m(vk,'VO₂ max',fmt(this._n(vk)))}${this._m('fitness_age','Âge physique',fmt(fa),'ans',ca != null ? `âge réel ${fmt(ca)}` : '')}${this._m('endurance_score','Score d’endurance',fmt(this._n('endurance_score')))}${this._m('hill_score','Score en côte',fmt(this._n('hill_score')))}</div>`.replace('<div class="g"></div>','')); }
+    _corps() { const wk = 'weight', w = this._n(wk), d = this._hist[wk]; if (w == null) return ''; const at = this._s(wk).attributes.measurement_time, stale = at && Date.now() - new Date(at) > 14*864e5, df = !stale && d?.length > 1 ? d.at(-1).v - d[0].v : null, fk = 'fat_ratio', mk = 'muscle_mass';
+      const g = this._m(fk,'Masse grasse',fmt(this._n(fk),1),'%') + this._m(mk,'Masse musculaire',fmt(this._n(mk),1),'kg') + this._m('bmi','IMC',fmt(this._n('bmi'),1));
+      return this._sec('scale-bathroom','Corps',`<div class="body"><div class="g">${this._m(wk,'Poids',fmt(w,1),'kg',df != null ? `${df > 0 ? '+' : df < 0 ? '−' : ''}${fmt(Math.abs(df),1)} kg sur la période` : '')}${g}</div>${!stale && d?.length > 1 ? `<div>${this._spark(wk)}<span class="s">30 derniers jours</span></div>` : ''}</div>`,stale ? `pesée du ${new Date(at).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}` : ''); }
+    _seances() { const o = k => { const s = this._hass.states[this._own[k]]; const v = s && parseFloat(s.state); return Number.isFinite(v) ? v : null; }, n7 = o('sessions_7d'), ds = o('days_since_session'), wk = n7 ? `${fmt(n7)} en 7 jours, ${hm(o('minutes_7d'))}` : ds != null ? `dernière il y a ${fmt(ds)} jour${ds > 1 ? 's' : ''}` : ''; const l = [...(this._s('last_activities')?.attributes.last_activities || [])].sort((a, b) => String(b.startTime).localeCompare(String(a.startTime))).slice(0, 4);
+      return this._sec('dumbbell','Dernières séances',l.map(a => { const ty = String(a.activityType?.typeKey || a.activityType || ''), sp = SPORT.find(x => x[0].test(ty)) || [0,'heart-pulse','Séance'], dt = new Date(String(a.startTime).replace(' ', 'T'));
+        return `<div class="row">${icon(sp[1])}<div><b>${esc(a.activityName || sp[2])}</b><span class="s">${isNaN(dt) ? '' : dt.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</span></div><div class="e"><b>${hm((a.movingDuration || a.duration || 0)/60)}</b><span class="s">${[a.distance > 100 && `${fmt(a.distance/1000,1)} km`,a.averageHR && `${fmt(a.averageHR)} bpm`].filter(Boolean).join(', ')}</span></div></div>`; }).join(''), wk); }
+
+    async _loadHistory() {
+      const k = 'weight', id = this._map[k], now = Date.now();
+      if (!id || !this._hass.callWS || (this._hAt && now - this._hAt < 3600e3 && this._hId === id)) return; this._hAt = now; this._hId = id;
+      try { const r = await this._hass.callWS({type:'recorder/statistics_during_period', start_time:new Date(now - 30*864e5).toISOString(), statistic_ids:[id], period:'day', types:['mean']});
+        this._hist[k] = (r[id] || []).filter(x => x.mean != null).map(x => ({t:+new Date(x.start), v:x.mean})); this._render(); } catch (e) { console.warn('hygie-card : historique indisponible', e); }
+    }
+    _render() {
+      this._drawn = true; const order = this._c.sections?.length ? this._c.sections : SECTIONS.map(x => x[0]);
+      const body = order.filter(s => SECTIONS.some(x => x[0] === s)).map(s => this['_' + s]()).join('');
+      const html = `<style>${CSS}</style><ha-card class="${this._c.background_mode === 'theme' ? 'theme' : ''}">${body || `<section><div class="h">${icon('heart-pulse')}${esc(this._c.title)}</div><div class="empty">${this._form ? 'Aucune mesure disponible pour le moment. Vérifiez que Garmin Connect ou Withings est bien connecté.' : 'Ajoutez d’abord l’intégration Hygie dans Paramètres, Appareils et services.'}</div></section>`}</ha-card>`;
+      if (html !== this._html) { this._html = html; this.shadowRoot.innerHTML = html; }
+    }
+  }
+  if (!customElements.get('hygie-card')) customElements.define('hygie-card', HygieCard);
+  window.customCards = window.customCards || [];
+  if (!window.customCards.some(c => c.type === 'hygie-card')) window.customCards.push({type:'hygie-card', name:'Hygie', description:'Santé et sport du jour', preview:false});
+  console.info(`HYGIE-CARD ${VERSION}`);
+})();

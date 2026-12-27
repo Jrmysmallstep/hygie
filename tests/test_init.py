@@ -1,0 +1,171 @@
+"""Hygie inside Home Assistant."""
+
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.core import SupportsResponse
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from custom_components.hygie.const import DOMAIN
+
+SECRET = "Ville Secrète"
+
+
+@pytest.fixture(autouse=True)
+def _web():
+    """The card needs the web server, which these tests do not start."""
+    with patch("custom_components.hygie.async_setup", return_value=True), patch(
+        "homeassistant.setup._async_process_dependencies", return_value=[]
+    ):
+        yield
+
+
+def activity(ident, hours, **extra):
+    return {"activityId": ident, "activityName": f"{SECRET} VTT", "locationName": SECRET, "startLatitude": 48.123,
+            "activityType": "mountain_biking", "startTime": (dt_util.utcnow() - timedelta(hours=hours)).isoformat(),
+            "movingDuration": 5400, "distance": 25000, "averageHR": 150, "activityTrainingLoad": 120, **extra}
+
+
+@pytest.fixture
+async def person(hass):
+    """A watch and a scale."""
+    registry, devices, ids = er.async_get(hass), dr.async_get(hass), {}
+    for platform, sensors in {
+        "garmin_connect": {"training_readiness": 80, "sleep_score": 82, "body_battery_most_recent": 55,
+                           "recovery_time": (1.5, {"device_class": "duration", "unit_of_measurement": "h"}),
+                           "weight": (70, {"measurement_time": "2020-01-01T00:00:00+00:00"}),
+                           "last_activity": ("x", activity(1, 60)),
+                           "last_activities": (1, {"last_activities": [activity(1, 60)]})},
+        "withings": {"u_weight_kg": 71.2, "u_fat_ratio_pct": 18},
+    }.items():
+        entry = MockConfigEntry(domain=platform)
+        entry.add_to_hass(hass)
+        device = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(platform, "1")})
+        ids[platform] = device.id
+        for key, value in sensors.items():
+            value, attributes = value if isinstance(value, tuple) else (value, {})
+            reg = registry.async_get_or_create("sensor", platform, key, suggested_object_id=f"{platform}_{key}",
+                config_entry=entry, device_id=device.id, translation_key=key if platform != "withings" else None)
+            hass.states.async_set(reg.entity_id, value, attributes)
+    return ids
+
+
+async def setup(hass, ids, **options):
+    entry = MockConfigEntry(domain=DOMAIN, title="Alex", options=options,
+        data={"garmin_device": ids["garmin_connect"], "withings_device": ids["withings"]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return entry
+
+
+@pytest.fixture
+def ai(hass):
+    calls = []
+
+    async def generate(call):
+        calls.append(call.data)
+        if hass.data.get("ai_fails"):
+            raise HomeAssistantError("quota")
+        return {"data": "Bonne nuit, séance modérée possible."}
+
+    hass.services.async_register("ai_task", "generate_data", generate, supports_response=SupportsResponse.ONLY)
+    return calls
+
+
+async def test_sources_and_scale_priority(hass, person):
+    entry = await setup(hass, person)
+    form = hass.states.get("sensor.hygie_alex_form_of_the_day")
+    assert form.state == "sustained"
+    assert form.attributes["sources"]["weight"] == "sensor.withings_u_weight_kg"
+    assert entry.runtime_data._values["recovery_time"] == 90
+    assert hass.states.get("switch.hygie_alex_ai_analysis").state == "off"
+    hass.states.async_set("sensor.garmin_connect_training_readiness", 30)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=15))
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.hygie_alex_form_of_the_day").state == "light"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_stale_garmin_weight_is_ignored(hass, person):
+    entry = await setup(hass, {**person, "withings": None})
+    assert "weight" not in entry.runtime_data._values
+
+
+async def test_ai_off_sends_nothing(hass, person, ai):
+    entry = await setup(hass, person, morning_time="00:00:00")
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call("button", "press", {"entity_id": "button.hygie_alex_write_a_report"}, blocking=True)
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert ai == []
+
+
+async def test_manual_report_is_private_and_saved(hass, person, ai):
+    entry = await setup(hass, person, reports=[], ai_task_entity="ai_task.test")
+    entry.runtime_data.set_ai_enabled(True)
+    await hass.services.async_call("button", "press", {"entity_id": "button.hygie_alex_write_a_report"}, blocking=True)
+    prompt = ai[0]["instructions"]
+    assert ai[0]["entity_id"] == "ai_task.test"
+    assert SECRET not in prompt and "48.123" not in prompt and "Alex" not in prompt
+    assert "71.2" not in prompt and "mountain_biking" in prompt
+    assert "séance modérée" in hass.states.get("sensor.hygie_alex_ai_report").attributes["text"]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.ai_enabled and entry.runtime_data.report["kind"] == "manual"
+
+
+async def test_report_after_a_new_session_only_once(hass, person, ai):
+    entry = await setup(hass, person, reports=["activity"])
+    entry.runtime_data.set_ai_enabled(True)
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert ai == []
+    hass.states.async_set("sensor.garmin_connect_last_activity", "x", activity(2, 2))
+    hass.states.async_set("sensor.garmin_connect_last_activities", 2, {"last_activities": [activity(2, 2), activity(1, 60)]})
+    hass.data["ai_fails"] = True
+    for expected in (1, 1):  # a failure waits before trying again
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert len(ai) == expected
+    hass.data["ai_fails"] = False
+    entry.runtime_data._ai_retry_at = None
+    for _ in range(2):
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(ai) == 2
+    assert entry.runtime_data.report["kind"] == "activity"
+
+
+async def test_morning_waits_for_the_night(hass, person, ai, freezer):
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2026-05-12 05:30:00+00:00")
+    entry = await setup(hass, person, reports=["morning"], morning_time="08:00:00")
+    coordinator = entry.runtime_data
+    coordinator.set_ai_enabled(True)
+    for moment, count in (("06:10", 0), ("08:05", 1), ("08:30", 1)):
+        freezer.move_to(f"2026-05-12 {moment}:00+00:00")
+        await coordinator.async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert len(ai) == count, moment
+
+
+async def test_config_flow(hass, person):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"name": "Alex"})
+    assert result["errors"] == {"base": "no_source"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Alex", "garmin_device": person["garmin_connect"]})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    options = await hass.config_entries.options.async_init(result["result"].entry_id)
+    done = await hass.config_entries.options.async_configure(options["flow_id"],
+        {"categories": ["sleep"], "reports": ["weekly"], "morning_time": "07:30:00"})
+    assert done["type"] is FlowResultType.CREATE_ENTRY

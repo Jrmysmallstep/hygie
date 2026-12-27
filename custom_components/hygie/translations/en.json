@@ -1,0 +1,125 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a person",
+        "description": "Hygie reads the sensors of integrations you already have. Choose at least one account.",
+        "data": {
+          "name": "First name",
+          "garmin_device": "Garmin Connect account",
+          "withings_device": "Withings account"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the sources",
+        "data": {
+          "garmin_device": "Garmin Connect account",
+          "withings_device": "Withings account"
+        }
+      }
+    },
+    "error": {
+      "no_source": "Choose at least one account.",
+      "no_name": "Enter a name."
+    },
+    "abort": {
+      "reconfigure_successful": "The sources were updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI analysis and reports",
+        "description": "Nothing is sent while the “AI analysis” switch is off. Once it is on, the ticked data goes to the chosen model. If that is an online service, the data leaves your home. Names, places and GPS tracks are never sent.",
+        "data": {
+          "ai_task_entity": "AI model",
+          "categories": "Data sent to the AI",
+          "reports": "Automatic reports",
+          "morning_time": "Morning report time",
+          "notify_entity": "Send the report to"
+        },
+        "data_description": {
+          "ai_task_entity": "Empty: Home Assistant’s preferred model is used.",
+          "morning_time": "The report waits for last night’s sync, for up to two hours.",
+          "notify_entity": "The text may show on the phone’s lock screen."
+        }
+      }
+    }
+  },
+  "selector": {
+    "categories": {
+      "options": {
+        "sleep": "Sleep",
+        "recovery": "Recovery and HRV",
+        "heart": "Heart, oxygen and breathing",
+        "stress": "Stress",
+        "activity": "Daily activity",
+        "training": "Training and sessions",
+        "body": "Weight and body composition"
+      }
+    },
+    "reports": {
+      "options": {
+        "morning": "In the morning",
+        "activity": "After a session",
+        "weekly": "On Sunday evening"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "form": {
+        "name": "Form of the day",
+        "state": {
+          "rest": "Rest",
+          "light": "Light session",
+          "moderate": "Moderate session",
+          "sustained": "Sustained session"
+        }
+      },
+      "report": {
+        "name": "AI report"
+      },
+      "sessions_7d": {
+        "name": "Sessions over 7 days",
+        "unit_of_measurement": "sessions"
+      },
+      "minutes_7d": {
+        "name": "Sport time over 7 days"
+      },
+      "load_7d": {
+        "name": "Load over 7 days"
+      },
+      "days_since_session": {
+        "name": "Days since last session"
+      },
+      "weight_trend": {
+        "name": "Weight change over 30 days"
+      }
+    },
+    "switch": {
+      "ai": {
+        "name": "AI analysis"
+      }
+    },
+    "button": {
+      "generate_report": {
+        "name": "Write a report"
+      }
+    }
+  },
+  "exceptions": {
+    "ai_disabled": {
+      "message": "Turn on the “AI analysis” switch first."
+    },
+    "already_running": {
+      "message": "A report is already being written."
+    },
+    "no_data": {
+      "message": "No health data is available yet."
+    },
+    "empty_answer": {
+      "message": "The AI returned no text."
+    }
+  }
+}

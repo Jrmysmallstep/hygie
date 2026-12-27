@@ -1,0 +1,323 @@
+"""Read the sources, analyse the day and ask for reports."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, time, timedelta
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
+
+from .analysis import Day, Session, analyse, parse_sessions
+from .const import (
+    CONF_AI_TASK_ENTITY, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_MORNING_TIME,
+    CONF_NOTIFY_ENTITY, CONF_REPORTS, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES,
+    DEFAULT_MORNING_TIME, DOMAIN, REPORT_ACTIVITY, REPORT_MANUAL, REPORT_MORNING,
+    REPORT_WEEKLY, REPORTS,
+)
+from .report import build_data, build_instructions
+from .sources import GARMIN, WITHINGS, find_sources
+
+_LOGGER = logging.getLogger(__name__)
+
+type HygieConfigEntry = ConfigEntry[HygieCoordinator]
+
+RETRY_DELAY = timedelta(minutes=30)
+MORNING_WINDOW = timedelta(hours=4)
+MORNING_PATIENCE = timedelta(hours=2)
+WEEKLY_HOUR = 19
+STALE_WEIGHT = timedelta(days=14)
+_MINUTES = {"s": 1 / 60, "min": 1, "h": 60, "d": 1440}
+
+
+@dataclass(slots=True)
+class HygieData:
+    """Everything the entities show."""
+
+    sources: dict[str, str] = field(default_factory=dict)
+    day: Day = field(default_factory=Day)
+    weight_trend: float | None = None
+
+
+class HygieCoordinator(DataUpdateCoordinator[HygieData]):
+    """One person's health."""
+
+    config_entry: HygieConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: HygieConfigEntry) -> None:
+        super().__init__(
+            hass, _LOGGER, config_entry=entry, name=entry.title,
+            update_interval=timedelta(minutes=5), always_update=False,
+        )
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}", private=True)
+        self.memory: dict[str, Any] = {}
+        self.generating = False
+        self._values: dict[str, Any] = {}
+        self._units: dict[str, str | None] = {}
+        self._watched: frozenset[str] = frozenset()
+        self._unwatch: Any = None
+        self._trend: tuple[datetime, str, float | None] | None = None
+        self._ai_retry_at: datetime | None = None
+
+    # --- lifecycle -------------------------------------------------------
+
+    async def async_load(self) -> None:
+        """Restore the AI switch, the last report and what was already handled."""
+        self.memory = await self._store.async_load() or {}
+
+    async def async_shutdown(self) -> None:
+        if self._unwatch:
+            self._unwatch()
+            self._unwatch = None
+        await super().async_shutdown()
+
+    @callback
+    def _save(self) -> None:
+        self._store.async_delay_save(lambda: self.memory, 1)
+
+    async def async_flush(self) -> None:
+        """Write pending changes before the entry reloads."""
+        await self._store.async_save(self.memory)
+
+    async def async_remove_store(self) -> None:
+        await self._store.async_remove()
+
+    # --- reading ---------------------------------------------------------
+
+    def _read(self, sources: dict[str, str]) -> None:
+        self._values, self._units = {}, {}
+        for key, entity_id in sources.items():
+            state = self.hass.states.get(entity_id)
+            if state is None or state.state in ("unknown", "unavailable", ""):
+                continue
+            value: Any = state.state
+            unit = state.attributes.get("unit_of_measurement")
+            try:
+                number = float(value)
+            except ValueError:
+                pass
+            else:
+                if state.attributes.get("device_class") == "duration" and unit in _MINUTES:
+                    number, unit = number * _MINUTES[unit], "min"
+                value = round(number, 1)
+            self._values[key], self._units[key] = value, unit
+        self._drop_stale_weight(sources)
+
+    def _drop_stale_weight(self, sources: dict[str, str]) -> None:
+        """Garmin keeps the last weigh-in for ever; an old one is not today's weight."""
+        state = self.hass.states.get(sources.get("weight", ""))
+        measured = state and state.attributes.get("measurement_time")
+        if isinstance(measured, str):
+            measured = dt_util.parse_datetime(measured)
+        if isinstance(measured, datetime) and dt_util.utcnow() - measured > STALE_WEIGHT:
+            self._values.pop("weight", None)
+
+    def _sessions(self, sources: dict[str, str]) -> list[Session] | None:
+        state = self.hass.states.get(sources.get("last_activities", ""))
+        if state is None or "last_activities" not in state.attributes:
+            return None
+        return parse_sessions(state.attributes["last_activities"], dt_util.get_default_time_zone())
+
+    async def _async_update_data(self) -> HygieData:
+        conf = self.config_entry.data
+        sources = find_sources(
+            self.hass, {GARMIN: conf.get(CONF_GARMIN_DEVICE), WITHINGS: conf.get(CONF_WITHINGS_DEVICE)}
+        )
+        self._watch(frozenset(sources.values()))
+        self._read(sources)
+        day = analyse(self._values, self._sessions(sources), dt_util.now())
+        data = HygieData(sources, day, await self._async_weight_trend(sources.get("weight")))
+        self._schedule_reports(data)
+        return data
+
+    @callback
+    def _watch(self, entity_ids: frozenset[str]) -> None:
+        if entity_ids == self._watched:
+            return
+        if self._unwatch:
+            self._unwatch()
+        self._watched = entity_ids
+        self._unwatch = (
+            async_track_state_change_event(self.hass, entity_ids, self._source_changed) if entity_ids else None
+        )
+
+    @callback
+    def _source_changed(self, event: Event) -> None:
+        self.config_entry.async_create_task(self.hass, self.async_request_refresh())
+
+    async def _async_weight_trend(self, entity_id: str | None) -> float | None:
+        """Change between the first and the last weigh-in of the past 30 days."""
+        if entity_id is None or "weight" not in self._values or "recorder" not in self.hass.config.components:
+            return None
+        now = dt_util.utcnow()
+        if self._trend and self._trend[1] == entity_id and now - self._trend[0] < timedelta(hours=1):
+            return self._trend[2]
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+        from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+            statistics_during_period,
+        )
+
+        try:
+            stats = await get_instance(self.hass).async_add_executor_job(
+                statistics_during_period, self.hass, now - timedelta(days=30), None,
+                {entity_id}, "day", {"mass": "kg"}, {"mean"},
+            )
+        except Exception:  # noqa: BLE001 - a trend is a bonus, never a reason to fail
+            _LOGGER.debug("Weight history unavailable", exc_info=True)
+            return None
+        means = [row["mean"] for row in stats.get(entity_id, []) if row.get("mean") is not None]
+        trend = round(means[-1] - means[0], 1) if len(means) >= 2 else None
+        self._trend = (now, entity_id, trend)
+        return trend
+
+    # --- AI --------------------------------------------------------------
+
+    @property
+    def ai_enabled(self) -> bool:
+        return bool(self.memory.get("ai_enabled", False))
+
+    @callback
+    def set_ai_enabled(self, enabled: bool) -> None:
+        self.memory["ai_enabled"] = enabled
+        self._save()
+        self.async_update_listeners()
+
+    @property
+    def report(self) -> dict[str, Any] | None:
+        return self.memory.get("report")
+
+    def _last_activity(self, sources: dict[str, str]) -> tuple[Any, datetime | None]:
+        """Return the id and start of the latest session."""
+        state = self.hass.states.get(sources.get("last_activity", ""))
+        if state is None:
+            return None, None
+        parsed = parse_sessions([state.attributes], dt_util.get_default_time_zone())
+        return state.attributes.get("activityId"), parsed[0].start if parsed else None
+
+    @callback
+    def _schedule_reports(self, data: HygieData) -> None:
+        """Start at most one due report."""
+        now = dt_util.now()
+        wanted = self.config_entry.options.get(CONF_REPORTS, REPORTS)
+
+        activity, started = self._last_activity(data.sources)
+        new_activity = False
+        if activity is not None and activity != self.memory.get("activity"):
+            recent = started is not None and now - started < timedelta(hours=24)
+            new_activity = "activity" in self.memory and recent
+            if not new_activity or not self.ai_enabled or REPORT_ACTIVITY not in wanted:
+                self.memory["activity"] = activity
+                self._save()
+                new_activity = False
+
+        if not self.ai_enabled or self.generating or data.day.level is None:
+            return
+        if self._ai_retry_at and now < self._ai_retry_at:
+            return
+
+        if new_activity:
+            # The session list updates a moment after the latest session; wait for it.
+            if not data.day.sessions or data.day.sessions[0].start < started:
+                return
+            self._start(REPORT_ACTIVITY, {"activity": activity})
+        elif REPORT_MORNING in wanted and self._morning_due(now):
+            self._start(REPORT_MORNING, {"morning": now.date().isoformat()})
+        elif REPORT_WEEKLY in wanted and now.weekday() == 6 and now.hour >= WEEKLY_HOUR:
+            if self.memory.get("weekly") != now.date().isoformat():
+                self._start(REPORT_WEEKLY, {"weekly": now.date().isoformat()})
+
+    def _morning_due(self, now: datetime) -> bool:
+        if self.memory.get("morning") == now.date().isoformat():
+            return False
+        wanted = time.fromisoformat(self.config_entry.options.get(CONF_MORNING_TIME, DEFAULT_MORNING_TIME))
+        start = now.replace(hour=wanted.hour, minute=wanted.minute, second=0, microsecond=0)
+        if not start <= now <= start + MORNING_WINDOW:
+            return False
+        woke = dt_util.parse_datetime(str(self._values.get("wake_time", "")))
+        synced = woke is not None and dt_util.as_local(woke).date() == now.date()
+        return synced or now >= start + MORNING_PATIENCE
+
+    @callback
+    def _start(self, kind: str, done: dict[str, Any]) -> None:
+        self.generating = True
+        self.config_entry.async_create_background_task(
+            self.hass, self._async_automatic(kind, done), f"hygie report {kind}"
+        )
+
+    async def _async_automatic(self, kind: str, done: dict[str, Any]) -> None:
+        try:
+            await self._async_generate(kind)
+        except HomeAssistantError as err:
+            self._ai_retry_at = dt_util.now() + RETRY_DELAY
+            _LOGGER.warning("The %s report could not be written, retrying later: %s", kind, err)
+        else:
+            self._ai_retry_at = None
+            self.memory.update(done)
+            self._save()
+        finally:
+            self.generating = False
+            self.async_update_listeners()
+
+    async def async_generate_now(self) -> None:
+        """Write a report on demand."""
+        if not self.ai_enabled:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="ai_disabled")
+        if self.generating:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="already_running")
+        if self.data.day.level is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_data")
+        self.generating = True
+        try:
+            await self._async_generate(REPORT_MANUAL)
+        finally:
+            self.generating = False
+            self.async_update_listeners()
+
+    async def _async_generate(self, kind: str) -> None:
+        options = self.config_entry.options
+        now = dt_util.now()
+        sources = self.data.sources if self.data else {}
+        self._read(sources)
+        day = analyse(self._values, self._sessions(sources), now)
+        payload = build_data(
+            self._values, self._units, day, options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES),
+            self.data.weight_trend if self.data else None, now,
+        )
+        call: dict[str, Any] = {
+            "task_name": f"Hygie {kind}",
+            "instructions": build_instructions(kind, payload, self.hass.config.language),
+        }
+        if entity_id := options.get(CONF_AI_TASK_ENTITY):
+            call["entity_id"] = entity_id
+        try:
+            answer = await self.hass.services.async_call(
+                "ai_task", "generate_data", call, blocking=True, return_response=True
+            )
+        except HomeAssistantError:
+            raise
+        except Exception as err:
+            raise HomeAssistantError(f"AI error: {err}") from err
+        text = str((answer or {}).get("data") or "").strip()
+        if not text:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="empty_answer")
+        self.memory["report"] = {"text": text, "kind": kind, "at": dt_util.utcnow().isoformat()}
+        self._save()
+        self.async_update_listeners()
+        await self._async_notify(text)
+
+    async def _async_notify(self, text: str) -> None:
+        if not (entity_id := self.config_entry.options.get(CONF_NOTIFY_ENTITY)):
+            return
+        try:
+            await self.hass.services.async_call(
+                "notify", "send_message", {"entity_id": entity_id, "message": text}, blocking=True
+            )
+        except Exception as err:  # noqa: BLE001 - the report itself is saved
+            _LOGGER.warning("The report was written but not sent: %s", err)
