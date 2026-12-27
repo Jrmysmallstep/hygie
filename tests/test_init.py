@@ -311,3 +311,79 @@ async def test_garmin_weight_is_kept_until_the_scale_has_one(hass, person):
     hass.states.async_set("sensor.withings_u_weight_kg", 71.2)
     await entry.runtime_data.async_refresh()
     assert entry.runtime_data.data.sources["weight"] == "sensor.withings_u_weight_kg"
+
+
+def nights(count, room=None, **fixed):
+    from datetime import date
+
+    first, days = date(2026, 5, 31), {}
+    for b in range(count):
+        day = first - timedelta(days=b)
+        days[day.isoformat()] = {"rhr": 55 + b % 2, "sleep": 440 + b % 3 * 10, "gain": 50 + b % 3, "stress": 30 + b % 2,
+            "bed": f"{day - timedelta(days=1)}T{'21:30' if b % 2 else '22:30'}:00+00:00", "wake": f"{day}T05:30:00+00:00",
+            **({"room": room(b)} if room else {}), **fixed}
+    return first, days
+
+
+def test_compared_with_usual():
+    from custom_components.hygie.history import compared_with_usual
+
+    today, days = nights(28)
+    assert {x["status"] for x in compared_with_usual(days, today).values()} == {"usual"}
+    days[today.isoformat()]["rhr"] = 66
+    assert compared_with_usual(days, today)["rhr"]["status"] == "high"
+    assert compared_with_usual(dict(list(days.items())[:10]), today) == {}
+
+
+def test_regularity_across_midnight():
+    from zoneinfo import ZoneInfo
+
+    from custom_components.hygie.history import regularity
+
+    today, days = nights(7)
+    found = regularity(days, today, ZoneInfo("Europe/Paris"))
+    assert found["bed"] == "00:04" and 25 <= found["bed_varies_by"] <= 35 and found["wake_varies_by"] == 0
+
+
+def test_bedroom_needs_enough_nights_and_a_real_gap():
+    from custom_components.hygie.history import bedroom
+
+    today, days = nights(10, lambda b: 17 + b % 4)
+    assert "cool" not in bedroom(days, today)
+    today, days = nights(28, lambda b: 20.1)
+    assert "cool" not in bedroom(days, today)
+    today, days = nights(28, lambda b: 17 + b % 4)
+    assert "clear" not in bedroom(days, today)
+    for day in days.values():
+        day["gain"] += 12 if day["room"] < 19 else 0
+    found = bedroom(days, today)
+    assert found["clear"] == ["gain"] and found["cool"]["gain"] > found["warm"]["gain"]
+
+
+def test_night_temperature_only_counts_the_night():
+    from datetime import datetime
+
+    from custom_components.hygie.history import night_temperatures
+
+    _, days = nights(1)
+    start = datetime.fromisoformat("2026-05-30T12:00:00+00:00")
+    hours = [(start + timedelta(hours=h), 18.0 if 10 <= h <= 16 else 25.0) for h in range(24)]
+    assert night_temperatures(days, hours) == {"2026-05-31": 18.0}
+
+
+async def test_bedroom_is_optional(hass, person, ai):
+    entry = await setup(hass, person, reports=[], categories=["sleep", "bedroom"])
+    assert hass.states.get("sensor.hygie_alex_form_of_the_day").attributes["bedroom"] is None
+    entry.runtime_data.set_ai_enabled(True)
+    await entry.runtime_data.async_generate_now()
+    assert "bedroom_temperature" not in ai[0]["instructions"]
+
+
+async def test_changing_the_bedroom_sensor_forgets_old_temperatures(hass, person):
+    entry = await setup(hass, person, bedroom_sensor="sensor.room")
+    coordinator = entry.runtime_data
+    coordinator._days["2026-05-31"] = {"room": 18.0}
+    coordinator.memory["bedroom_sensor"] = "sensor.other"
+    await coordinator.async_refresh()
+    assert "room" not in coordinator._days["2026-05-31"]
+    assert coordinator.data.bedroom == {"nights": 0}

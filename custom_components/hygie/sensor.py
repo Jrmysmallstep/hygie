@@ -67,7 +67,7 @@ class FormSensor(HygieEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = list(LEVELS)
-    _unrecorded_attributes = frozenset({"reasons", "sources", "training_load", "history", "events"})
+    _unrecorded_attributes = frozenset({"reasons", "sources", "training_load", "history", "events", "usual", "regularity", "bedroom"})
 
     @property
     def native_value(self) -> str | None:
@@ -78,7 +78,8 @@ class FormSensor(HygieEntity, SensorEntity):
         data = self.coordinator.data
         return {
             "reasons": data.day.reasons, "sources": data.sources, "training_load": data.load,
-            "history": data.history, "events": data.events,
+            "history": data.history, "events": data.events, "usual": data.usual,
+            "regularity": data.regularity, "bedroom": data.bedroom,
         }
 
 

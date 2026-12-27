@@ -18,12 +18,15 @@ from homeassistant.util import dt as dt_util
 
 from .analysis import Day, Session, analyse, parse_sessions, training_load
 from .const import (
-    CONF_AI_TASK_ENTITY, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
+    CONF_AI_TASK_ENTITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
     CONF_NOTIFY_ENTITY, CONF_REPORTS, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES,
     DEFAULT_MORNING_TIME, DOMAIN, REPORT_ACTIVITY, REPORT_MANUAL, REPORT_MORNING,
     REPORT_WEEKLY, REPORTS,
 )
-from .history import HISTORY_DAYS, missing_days, parse_day, public_history, recent_events, trends
+from .history import (
+    DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, missing_days, night_temperatures,
+    parse_day, public_history, recent_events, regularity, trends,
+)
 from .report import build_data, build_instructions, build_structure, parse_answer
 from .sources import GARMIN, WITHINGS, find_sources
 
@@ -50,6 +53,9 @@ class HygieData:
     load: dict[str, Any] = field(default_factory=dict)
     history: list[dict[str, Any]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
+    usual: dict[str, Any] = field(default_factory=dict)
+    regularity: dict[str, Any] = field(default_factory=dict)
+    bedroom: dict[str, Any] | None = None
 
 
 class HygieCoordinator(DataUpdateCoordinator[HygieData]):
@@ -73,6 +79,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         self._ai_retry_at: datetime | None = None
         self._reading_days = False
         self._days_retry_at: datetime | None = None
+        self._room_read_at: datetime | None = None
 
     # --- lifecycle -------------------------------------------------------
 
@@ -147,8 +154,8 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         day = analyse(self._values, self._sessions(sources), dt_util.now())
         data = HygieData(sources, day, await self._async_weight_trend(sources.get("weight")), self._load(sources))
         self._remember_today()
-        days, today = self._days, dt_util.now().date()
-        data.history, data.events = public_history(days, today), recent_events(days, today)
+        await self._async_read_bedroom()
+        self._fill_history(data)
         self._read_days(sources)
         self._schedule_reports(data)
         return data
@@ -173,6 +180,55 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
     @property
     def _days(self) -> dict[str, dict[str, Any]]:
         return self.memory.setdefault("days", {})
+
+    def _fill_history(self, data: HygieData) -> None:
+        """Everything worked out from the past days."""
+        days, today = self._days, dt_util.now().date()
+        data.history, data.events = public_history(days, today), recent_events(days, today)
+        data.usual = compared_with_usual(days, today)
+        data.regularity = regularity(days, today, dt_util.get_default_time_zone())
+        data.bedroom = bedroom(days, today) if self._bedroom_sensor else None
+
+    @property
+    def _bedroom_sensor(self) -> str | None:
+        return self.config_entry.options.get(CONF_BEDROOM_SENSOR)
+
+    async def _async_read_bedroom(self, force: bool = False) -> None:
+        """Optional: temperature of each night, from Home Assistant's own statistics."""
+        sensor, now = self._bedroom_sensor, dt_util.utcnow()
+        if self.memory.get("bedroom_sensor") != sensor:
+            self.memory["bedroom_sensor"] = sensor
+            for day in self._days.values():
+                day.pop("room", None)
+            self._save()
+            force = True
+        if sensor is None or "recorder" not in self.hass.config.components:
+            return
+        if not force and self._room_read_at and now - self._room_read_at < timedelta(hours=1):
+            return
+        self._room_read_at = now
+        if not any(d.get("bed") and "room" not in d for d in self._days.values()):
+            return
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+        from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+            statistics_during_period,
+        )
+
+        try:
+            stats = await get_instance(self.hass).async_add_executor_job(
+                statistics_during_period, self.hass, now - timedelta(days=2 * HISTORY_DAYS), None,
+                {sensor}, "hour", {"temperature": "°C"}, {"mean"},
+            )
+        except Exception:  # noqa: BLE001 - optional extra
+            _LOGGER.debug("Bedroom history unavailable", exc_info=True)
+            return
+        hours = [
+            (dt_util.utc_from_timestamp(row["start"]), row["mean"])
+            for row in stats.get(sensor, []) if row.get("mean") is not None
+        ]
+        for key, value in night_temperatures(self._days, hours).items():
+            self._days[key]["room"] = value
+        self._save()
 
     @callback
     def _remember_today(self) -> None:
@@ -218,7 +274,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                     blocking=True, return_response=True,
                 )
                 kept = self._days.setdefault(day.isoformat(), {})
-                kept.update(parse_day(answer), read=dt_util.now().isoformat())
+                kept.update(parse_day(answer), read=dt_util.now().isoformat(), v=DAY_VERSION)
         except Exception as err:  # noqa: BLE001 - graphs can wait
             self._days_retry_at = dt_util.now() + timedelta(hours=1)
             _LOGGER.info("Past days are not available yet, trying again in an hour: %s", err)
@@ -231,9 +287,8 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                 del self._days[key]
             self._save()
         if self.data:
-            today = dt_util.now().date()
-            self.data.history = public_history(self._days, today)
-            self.data.events = recent_events(self._days, today)
+            await self._async_read_bedroom(force=True)
+            self._fill_history(self.data)
             self.async_update_listeners()
 
     async def _async_weight_trend(self, entity_id: str | None) -> float | None:
@@ -374,10 +429,20 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             self._values, self._units, day, options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES),
             self.data.weight_trend if self.data else None, self._load(sources), now,
         )
-        if found := trends(
-            self._days, now.date(), set(options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES))
-        ):
-            payload["trends"] = found
+        allowed = set(options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES))
+        extras = {
+            "trends": trends(self._days, now.date(), allowed),
+            "compared_with_usual_range": {
+                key: found
+                for key, found in compared_with_usual(self._days, now.date()).items()
+                if USUAL[key][0] in allowed
+            },
+            "sleep_regularity_minutes": "sleep" in allowed
+            and regularity(self._days, now.date(), dt_util.get_default_time_zone()),
+            "bedroom_temperature_and_sleep": "bedroom" in allowed
+            and self._bedroom_sensor and bedroom(self._days, now.date()),
+        }
+        payload |= {key: value for key, value in extras.items() if value}
         insights = options.get(CONF_INSIGHTS, True)
         call: dict[str, Any] = {
             "task_name": f"Hygie {kind}",

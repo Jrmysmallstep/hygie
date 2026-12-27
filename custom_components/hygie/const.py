@@ -3,12 +3,13 @@
 from homeassistant.const import Platform
 
 DOMAIN = "hygie"
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONF_GARMIN_DEVICE = "garmin_device"
 CONF_WITHINGS_DEVICE = "withings_device"
 CONF_AI_TASK_ENTITY = "ai_task_entity"
+CONF_BEDROOM_SENSOR = "bedroom_sensor"
 CONF_CATEGORIES = "categories"
 CONF_INSIGHTS = "insights"
 CONF_REPORTS = "reports"
@@ -50,6 +51,7 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
         "systolic_blood_pressure", "diastolic_blood_pressure",
     ),
 }
+CATEGORIES["bedroom"] = ()  # filled from the nights, see history.bedroom()
 # Blocks of the card that can carry one AI sentence.
 INSIGHTS = ("sleep", "heart", "stress", "activity", "training", "body")
-DEFAULT_CATEGORIES = [key for key in CATEGORIES if key != "body"]
+DEFAULT_CATEGORIES = [key for key in CATEGORIES if key not in ("body", "bedroom")]

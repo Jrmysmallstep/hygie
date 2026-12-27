@@ -12,7 +12,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
-    CATEGORIES, CONF_AI_TASK_ENTITY, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
+    CATEGORIES, CONF_AI_TASK_ENTITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
     CONF_NOTIFY_ENTITY, CONF_REPORTS, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES,
     DEFAULT_MORNING_TIME, DOMAIN, REPORTS,
 )
@@ -42,6 +42,9 @@ def _choices(options: list[str], key: str) -> selector.SelectSelector:
 
 OPTIONS_SCHEMA = vol.Schema(
     {
+        vol.Optional(CONF_BEDROOM_SENSOR): selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="sensor", device_class="temperature")
+        ),
         vol.Optional(CONF_AI_TASK_ENTITY): selector.EntitySelector(
             selector.EntitySelectorConfig(domain="ai_task")
         ),

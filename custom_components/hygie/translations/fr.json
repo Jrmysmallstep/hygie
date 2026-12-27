@@ -39,7 +39,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Analyse IA et rapports",
+        "title": "Réglages",
         "description": "Rien n’est envoyé tant que l’interrupteur « Analyse IA » est éteint. Une fois allumé, les données cochées sont transmises au modèle choisi. S’il s’agit d’un service en ligne, elles quittent votre domicile. Les noms, les lieux et les tracés GPS ne sont jamais envoyés.",
         "data": {
           "ai_task_entity": "Modèle d’IA",
@@ -47,7 +47,8 @@
           "reports": "Rapports automatiques",
           "morning_time": "Heure du rapport du matin",
           "notify_entity": "Envoyer le rapport à",
-          "insights": "Une phrase d’IA dans chaque bloc de la carte"
+          "insights": "Une phrase d’IA dans chaque bloc de la carte",
+          "bedroom_sensor": "Capteur de température de la chambre (facultatif)"
         },
         "data_description": {
           "ai_task_entity": "À choisir pour utiliser l’IA, sauf si un modèle préféré est déjà défini dans Home Assistant.",
@@ -55,7 +56,8 @@
           "notify_entity": "Le texte peut s’afficher sur l’écran verrouillé du téléphone.",
           "categories": "Décochez ce que l’IA ne doit pas recevoir. Le poids est décoché par défaut.",
           "reports": "Vous pourrez aussi demander un rapport à tout moment avec le bouton « Rédiger un rapport ».",
-          "insights": "Rédigées en même temps que le rapport, sans appel supplémentaire. Elles disparaissent après 18 heures."
+          "insights": "Rédigées en même temps que le rapport, sans appel supplémentaire. Elles disparaissent après 18 heures.",
+          "bedroom_sensor": "Pour comparer vos nuits fraîches et vos nuits chaudes. Vide : rien n’apparaît sur la carte."
         }
       }
     }
@@ -69,7 +71,8 @@
         "stress": "Stress",
         "activity": "Activité quotidienne",
         "training": "Entraînement et séances",
-        "body": "Poids, composition corporelle et tension"
+        "body": "Poids, composition corporelle et tension",
+        "bedroom": "Température de la chambre"
       }
     },
     "reports": {

@@ -1,7 +1,7 @@
-/* Carte Hygie 0.4.1 */
+/* Carte Hygie 0.5.0 */
 (() => {
-  const VERSION = '0.4.1';
-  const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['activite','Activité'],['coeur','Cœur et oxygène'],['sommeil','Sommeil'],['stress','Stress'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
+  const VERSION = '0.5.0';
+  const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['activite','Activité'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
   const fmt = (v, d = 0) => v == null ? '–' : v.toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
@@ -17,7 +17,8 @@
   const LEVEL = {rest:'Priorité au repos aujourd’hui',light:'Reste sur une séance légère',moderate:'Une séance modérée convient bien',sustained:'Une séance soutenue est envisageable'};
   const WHY = {high_readiness:'bonne préparation',medium_readiness:'préparation moyenne',low_readiness:'préparation basse',high_battery:'bonnes réserves',medium_battery:'réserves moyennes',low_battery:'réserves basses',high_sleep:'bonne nuit',medium_sleep:'nuit moyenne',low_sleep:'mauvaise nuit',recovery_time:'récupération encore en cours',hard_session_24h:'séance intense il y a moins de 24 heures',hard_session_48h:'séance intense il y a moins de deux jours',short_sleep:'sommeil insuffisant',low_hrv:'VFC sous ta plage habituelle',overload:'charge d’entraînement élevée',empty_battery:'Body Battery presque vide',long_break:'reprise progressive après une longue pause'};
   const FOCUS = {aerobic_low_shortage:'Manque d’endurance douce',aerobic_high_shortage:'Manque d’intensité aérobie',anaerobic_shortage:'Manque d’anaérobie',aerobic_low_focus:'Axé endurance douce',aerobic_high_focus:'Axé intensité aérobie',anaerobic_focus:'Axé anaérobie',balanced:'Équilibré',above_targets:'Au-dessus des cibles',below_targets:'Sous les cibles'};
-  const TINT = {walk:'calm','heart-outline':'heat','weather-night':'wind','head-heart-outline':'level2','chart-timeline-variant':'cold','scale-bathroom':'level1',dumbbell:'calm','text-box-outline':'wind'};
+  const TINT = {walk:'calm','heart-outline':'heat','weather-night':'wind','head-heart-outline':'level2','chart-timeline-variant':'cold','scale-bathroom':'level1',dumbbell:'calm','text-box-outline':'wind','tune-variant':'level1'};
+  const USUAL = {rhr:['Pouls au repos','bpm'],hrv:['VFC de la nuit','ms'],resp:['Respiration, hier','par min'],spo2:['Oxygène moyen, hier','%'],sleep:['Sommeil',''],stress:['Stress moyen, hier','']};
   const KIND = {morning:'Rapport du matin',activity:'Après la séance',weekly:'Bilan de la semaine',manual:'Rapport'};
 
   const CSS = `
@@ -73,6 +74,10 @@
   .tl .track i ha-icon{--mdc-icon-size:15px}
   .tl .now{position:absolute;right:-5px;top:50%;width:14px;height:14px;margin-top:-10px;border-radius:50%;background:var(--fg);border:3px solid var(--primary-background-color,#fff)}
   .tl .hours{position:relative;height:18px;margin-top:6px;font-size:12px;color:var(--fg2)}.tl .hours span{position:absolute;transform:translateX(-50%)}.tl .hours span.end{transform:none;right:0;font-weight:700;color:var(--fg)}
+.us{display:grid;gap:13px}.us>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:14px}.us .st{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--fg2)}.us .st ha-icon{--mdc-icon-size:16px}.us .off .st{color:var(--fg);font-weight:700}
+  .us .rg{grid-column:1/-1;position:relative;height:8px;border-radius:8px;background:color-mix(in srgb,var(--fg) 9%,transparent)}.us .rg i{position:absolute;top:0;bottom:0;border-radius:8px;background:color-mix(in srgb,var(--calm) 75%,transparent)}.us .rg em{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;box-sizing:border-box;border-radius:50%;background:var(--fg);border:3px solid var(--primary-background-color,#fff)}
+  .nights{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.nights>div{display:grid;grid-template-rows:15px 96px 15px 18px;justify-items:center;font-size:11px;color:var(--fg2);font-variant-numeric:tabular-nums}.nights .z{position:relative;width:min(100%,46px)}.nights .z i{position:absolute;left:0;right:0;border-radius:7px;background:color-mix(in srgb,var(--wind) 62%,transparent)}.nights .on{color:var(--fg);font-weight:700}.nights .on .z i{background:var(--wind)}.nights em{font-style:normal}
+  .room{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.room>div{border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--c) 26%,transparent);display:grid;gap:3px;font-size:13px}.room b{font-size:19px;font-weight:750}
   .gr{display:grid;gap:7px;min-width:0}.gr .cap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--fg2)}.gr .cap b{color:var(--fg);font-weight:700}
   .bars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:104px}
   .bars div{display:grid;grid-template-rows:16px minmax(0,1fr) 18px;justify-items:center;font-size:11px;color:var(--fg2)}
@@ -166,6 +171,28 @@
       const w = this._weeks(); if (w.length < 2) return ''; const max = Math.max(...w.map(x => x.v), goal || 0) || 1;
       return `<div class="gr" style="--c:var(--calm)"><div class="cap"><span>Minutes intensives par semaine</span>${goal ? `<span>objectif <b>${fmt(goal)}</b></span>` : ''}</div><div class="bars">${goal ? `<u style="--g:${goal / max}"></u>` : ''}${w.map((x, i) => `<div${i === w.length - 1 ? ' class="on"' : ''}><span>${fmt(x.v)}</span><i style="--h:${x.v / max * 100}%"></i><em>${i === w.length - 1 ? 'cette sem.' : new Date(x.d + 'T12:00').toLocaleDateString('fr-FR', {day:'numeric', month:'short'})}</em></div>`).join('')}</div></div>`;
     }
+    _attr(k) { return this._hass.states[this._form]?.attributes[k]; }
+    _normale() {
+      const u = this._attr('usual') || {}, show = (k, v) => k === 'sleep' ? hm(v) : `${fmt(v)}${USUAL[k][1] ? ` ${USUAL[k][1]}` : ''}`;
+      const rows = Object.keys(USUAL).filter(k => u[k]).map(k => { const x = u[k], w = (x.high - x.low) || 1, a = x.low - w * .7, z = x.high + w * .7, pc = v => clamp((v - a) / (z - a) * 100, 2, 98), off = x.status !== 'usual';
+        return `<div${off ? ' class="off"' : ''}><span>${USUAL[k][0]} <b>${show(k, x.value)}</b></span><span class="st">${icon(x.status === 'high' ? 'arrow-up' : x.status === 'low' ? 'arrow-down' : 'check')}${x.status === 'high' ? 'au-dessus' : x.status === 'low' ? 'en dessous' : 'habituel'}</span><span class="rg" title="Plage habituelle : ${show(k, x.low)} à ${show(k, x.high)}"><i style="left:${pc(x.low)}%;right:${100 - pc(x.high)}%"></i><em style="left:${pc(x.value)}%"></em></span></div>`; });
+      const n = Object.values(u).filter(x => x.status !== 'usual').length;
+      return this._sec('tune-variant', 'Ma normale', rows.length ? `<div class="us">${rows.join('')}</div><span class="s">Comparé à tes 4 dernières semaines. Un écart isolé est courant. Ce n’est pas un diagnostic.</span>` : '', n ? `${n} écart${n > 1 ? 's' : ''}` : 'tout est habituel');
+    }
+    _nights() {
+      const by = Object.fromEntries(this._days.map(x => [x.d, x])), rg = this._attr('regularity') || {}, clock = t => { const d = new Date(t); return (d.getHours() * 60 + d.getMinutes() + 720) % 1440; }, txt = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}).replace(':', 'h');
+      const l = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 6 + i); const x = by[this._iso(d)] || {}; return {d, bed:x.bed, wake:x.wake, a:x.bed ? clock(x.bed) : null, z:x.wake ? clock(x.wake) : null}; }), ok = l.filter(x => x.a != null && x.z > x.a);
+      if (ok.length < 4) return ''; const lo = Math.min(...ok.map(x => x.a)), hi = Math.max(...ok.map(x => x.z)), pc = v => (v - lo) / (hi - lo) * 100;
+      return `<div class="gr"><div class="cap"><span>Régularité, 7 dernières nuits</span>${rg.bed ? `<span>coucher <b>${rg.bed.replace(':', 'h')}</b> ± ${hm(rg.bed_varies_by)}, lever <b>${rg.wake.replace(':', 'h')}</b> ± ${hm(rg.wake_varies_by)}</span>` : ''}</div><div class="nights">${l.map((x, i) => { const has = x.a != null && x.z > x.a; return `<div${i === 6 ? ' class="on"' : ''}><span>${has ? txt(x.bed) : ''}</span><span class="z">${has ? `<i style="top:${pc(x.a)}%;bottom:${100 - pc(x.z)}%"></i>` : ''}</span><span>${has ? txt(x.wake) : ''}</span><em>${x.d.toLocaleDateString('fr-FR', {weekday:'short'}).replace('.', '')}</em></div>`; }).join('')}</div></div>`;
+    }
+    _room() {
+      const b = this._attr('bedroom'); if (!b || this._c.show_graphs === false) return ''; const last = [...this._days].reverse().find(x => x.room != null);
+      const head = `<div class="cap"><span>Chambre et sommeil</span>${last ? `<span>dernière nuit mesurée <b>${fmt(last.room, 1)} °C</b></span>` : ''}</div>`;
+      if (!b.cool) return `<div class="gr">${head}<span class="s">${b.nights >= 14 ? 'La température de la chambre varie trop peu pour comparer les nuits.' : `${fmt(b.nights)} nuit${b.nights > 1 ? 's' : ''} sur 14 pour commencer à comparer.`}</span></div>`;
+      const box = (x, l, c) => `<div style="--c:var(--${c})"><span>${l}, ${fmt(x.temperature, 1)} °C en moyenne</span>${x.sleep != null ? `<b>${hm(x.sleep)}</b>` : ''}${x.gain != null ? `<span>Body Battery +${fmt(x.gain)}</span>` : ''}</div>`, k = b.clear || [];
+      const say = k.length ? `${k.map(q => { const c = b.cool[q] > b.warm[q]; return q === 'sleep' ? `Tu dors plus longtemps les nuits ${c ? 'fraîches' : 'chaudes'}` : `Tu récupères mieux les nuits ${c ? 'fraîches' : 'chaudes'}`; }).join('. ')}. D’autres causes sont possibles.` : 'Pas de différence nette pour le moment.';
+      return `<div class="gr">${head}<div class="room">${box(b.cool, 'Nuits fraîches', 'cold')}${box(b.warm, 'Nuits chaudes', 'heat')}</div><span class="s">${say} Sur ${fmt(b.nights)} nuits.</span></div>`;
+    }
     _journee() {
       if (this._c.show_graphs === false) return '';
       const end = Date.now(), t0 = end - 864e5, pc = t => clamp((t - t0) / 864e5 * 100, 0, 100), hhmm = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
@@ -210,7 +237,7 @@
     _sommeil() { const clock = k => { const d = new Date(this._s(k)?.state); return isNaN(d) ? '' : d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); }, sc = this._n('sleep_score'), q = SLEEPQ[String(this._s('sleep_score')?.attributes.qualifier || '').toLowerCase()], du = this._min(this._pick('sleep_duration','sleeping_time')), ne = this._min('sleep_need');
       const w = this._stack([['Profond',this._min('deep_sleep'),'var(--wind)'],['Léger',this._min('light_sleep'),'var(--cold)'],['Paradoxal',this._min('rem_sleep'),'var(--calm)'],['Éveillé',this._min('awake_sleep'),'var(--level2)']]);
       const g = this._m('sleep_score','Score',fmt(sc),'/ 100',q ? q[0] : '') + this._m(this._pick('sleep_duration','sleeping_time'),'Durée',hm(du),'',[clock('bedtime') && clock('wake_time') && `${clock('bedtime')} à ${clock('wake_time')}`, ne && `besoin ${hm(ne)}`].filter(Boolean).join(', ')) + this._m('avg_sleep_heart_rate','Pouls moyen',fmt(this._n('avg_sleep_heart_rate')),'bpm') + this._m('sleep_body_battery_change','Body Battery',this._n('sleep_body_battery_change') == null ? null : (this._n('sleep_body_battery_change') > 0 ? '+' : '') + fmt(this._n('sleep_body_battery_change')),'','gagné cette nuit');
-      return this._sec('weather-night','Sommeil',(g ? `<div class="g">${g}</div>` : '') + w+this._bars('sleep','Sommeil',v => `${Math.floor(Math.round(v)/60)}h${String(Math.round(v)%60).padStart(2,'0')}`,'wind',ne)+this._line('sleep_score','Score de sommeil','sur 100','wind'),'','sleep'); }
+      return this._sec('weather-night','Sommeil',(g ? `<div class="g">${g}</div>` : '') + w+this._bars('sleep','Sommeil',v => `${Math.floor(Math.round(v)/60)}h${String(Math.round(v)%60).padStart(2,'0')}`,'wind',ne)+this._nights()+this._line('sleep_score','Score de sommeil','sur 100','wind')+this._room(),'','sleep'); }
     _stress() { const q = STRESS[this._s('stress_qualifier')?.state], a = this._n('avg_stress_level');
       return this._sec('head-heart-outline','Stress',this._stack([['Repos',this._min('rest_stress_duration'),'var(--cold)'],['Faible',this._min('low_stress_duration'),'var(--level1)'],['Moyen',this._min('medium_stress_duration'),'var(--level2)'],['Élevé',this._min('high_stress_duration'),'var(--level3)']])+this._line('stress','Stress moyen','sur 100','level2'),[a != null && `moyenne ${fmt(a)}`,q?.[0]].filter(Boolean).join(', '),'stress'); }
     _entrainement() { const ld = this._hass.states[this._form]?.attributes.training_load || {}, t = TRAIN[this._s('training_status')?.state], h = HRV[this._s('hrv_status')?.state], n = this._n('hrv_last_night_avg'), w = this._n('hrv_weekly_avg'), b = this._s('hrv_baseline')?.attributes || {}, vk = this._pick('vo2_max','vo2_max_cycling'), fa = this._n('fitness_age'), ca = this._n('chronological_age');

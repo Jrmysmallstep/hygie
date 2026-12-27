@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
+from statistics import mean, stdev
 from typing import Any
 
 HISTORY_DAYS = 28
+DAY_VERSION = 2  # raise it to read the past days again when parse_day keeps more
 EVENT_TYPES = {
     "SLEEP": "sleep", "NAP": "nap", "ACTIVITY": "activity", "RECOVERY": "recovery", "STRESS": "stress",
 }
@@ -57,8 +59,14 @@ def parse_day(answer: Any) -> dict[str, Any]:
         "bb_low": _number(raw.get("bodyBatteryLowestValue")),
         # Garmin counts a vigorous minute twice towards the weekly goal.
         "intensity": None if moderate is None and vigorous is None else (moderate or 0) + 2 * (vigorous or 0),
+        "spo2": _number(raw.get("averageSpo2")),
+        "resp": _number(raw.get("avgWakingRespirationValue")),
         "sleep": sum(e["minutes"] for e in events if e["type"] == "sleep") or None,
     }
+    if night := max((e for e in events if e["type"] == "sleep"), key=lambda e: e["minutes"], default=None):
+        day["bed"] = night["start"]
+        day["wake"] = (datetime.fromisoformat(night["start"]) + timedelta(minutes=night["minutes"])).isoformat()
+        day["gain"] = night.get("impact")
     return {key: value for key, value in day.items() if value is not None} | {"events": events}
 
 
@@ -67,8 +75,9 @@ def missing_days(days: Mapping[str, Any], today: date, now: datetime) -> list[da
     wanted = []
     for back in range(HISTORY_DAYS):
         day = today - timedelta(days=back)
-        read = days.get(day.isoformat(), {}).get("read")
-        if read is None:
+        known = days.get(day.isoformat(), {})
+        read = known.get("read")
+        if read is None or known.get("v") != DAY_VERSION:
             wanted.append(day)
             continue
         read_at = datetime.fromisoformat(read)
@@ -87,7 +96,7 @@ def missing_days(days: Mapping[str, Any], today: date, now: datetime) -> list[da
 def public_history(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
     """The last four weeks, oldest first, for the card."""
     first = (today - timedelta(days=HISTORY_DAYS - 1)).isoformat()
-    hidden = ("events", "read")
+    hidden = ("events", "read", "v")
     return [
         {"d": key, **{k: v for k, v in days[key].items() if k not in hidden}}
         for key in sorted(days)
@@ -117,4 +126,117 @@ def trends(days: Mapping[str, Any], today: date, allowed: set[str]) -> dict[str,
                 "last_7_days_average": round(sum(recent) / len(recent)),
                 "previous_3_weeks_average": round(sum(before) / len(before)),
             }
+    return result
+
+
+# --- compared with usual -------------------------------------------------
+
+# key: (AI category, smallest half-width of the usual range, use yesterday's full day)
+USUAL = {
+    "rhr": ("heart", 2, False),
+    "hrv": ("recovery", 4, False),
+    "resp": ("heart", 1, True),
+    "spo2": ("heart", 1, True),
+    "sleep": ("sleep", 30, False),
+    "stress": ("stress", 4, True),
+}
+USUAL_MIN_DAYS = 14
+
+
+def compared_with_usual(days: Mapping[str, Any], today: date) -> dict[str, dict[str, Any]]:
+    """Place the latest reading in the range of the previous weeks.
+
+    The range is the mean plus or minus 1.5 standard deviations: about one day in
+    seven falls outside by chance, so this is a pointer and not an alert.
+    """
+    result = {}
+    for key, (_, floor, full_day) in USUAL.items():
+        shift = 1 if full_day else 0
+        value = days.get((today - timedelta(days=shift)).isoformat(), {}).get(key)
+        before = [
+            v for b in range(1 + shift, HISTORY_DAYS)
+            if (v := days.get((today - timedelta(days=b)).isoformat(), {}).get(key)) is not None
+        ]
+        if value is None or len(before) < USUAL_MIN_DAYS:
+            continue
+        half = max(1.5 * stdev(before), floor)
+        low, high = round(mean(before) - half), round(mean(before) + half)
+        result[key] = {
+            "value": value, "low": low, "high": high,
+            "status": "low" if value < low else "high" if value > high else "usual",
+        }
+    return result
+
+
+# --- nights --------------------------------------------------------------
+
+
+def _clock(moment: str, tz: tzinfo) -> int:
+    """Minutes since noon, so that 23:30 and 00:30 are one hour apart."""
+    local = datetime.fromisoformat(moment).astimezone(tz)
+    return (local.hour * 60 + local.minute - 720) % 1440
+
+
+def regularity(days: Mapping[str, Any], today: date, tz: tzinfo) -> dict[str, Any]:
+    """Usual bed and wake times of the last 7 nights, and how much they move."""
+    nights = [
+        n for b in range(7)
+        if (n := days.get((today - timedelta(days=b)).isoformat(), {})).get("bed") and n.get("wake")
+    ]
+    if len(nights) < 4:
+        return {}
+    result = {}
+    for key in ("bed", "wake"):
+        clocks = [_clock(n[key], tz) for n in nights]
+        middle = mean(clocks)
+        usual = (round(middle) + 720) % 1440
+        result[key] = f"{usual // 60:02d}:{usual % 60:02d}"
+        result[f"{key}_varies_by"] = round(mean(abs(c - middle) for c in clocks))
+    return result
+
+
+def night_temperatures(
+    days: Mapping[str, Any], hours: list[tuple[datetime, float]]
+) -> dict[str, float]:
+    """Average bedroom temperature of each night that has none yet."""
+    found = {}
+    for key, day in days.items():
+        if "room" in day or not day.get("bed") or not day.get("wake"):
+            continue
+        bed, wake = (datetime.fromisoformat(day[k]) for k in ("bed", "wake"))
+        inside = [value for start, value in hours if bed <= start + timedelta(minutes=30) < wake]
+        if len(inside) >= 3:
+            found[key] = round(mean(inside), 1)
+    return found
+
+
+BEDROOM_MIN_NIGHTS = 14
+
+
+def bedroom(days: Mapping[str, Any], today: date) -> dict[str, Any]:
+    """Compare the cooler half of the nights with the warmer half. No cause implied."""
+    first = (today - timedelta(days=2 * HISTORY_DAYS)).isoformat()
+    nights = sorted(
+        (d for key, d in days.items() if key >= first and d.get("room") is not None and d.get("sleep")),
+        key=lambda d: d["room"],
+    )
+    result: dict[str, Any] = {"nights": len(nights)}
+    if not nights:
+        return result
+    result |= {"coolest": nights[0]["room"], "warmest": nights[-1]["room"]}
+    if len(nights) < BEDROOM_MIN_NIGHTS or nights[-1]["room"] - nights[0]["room"] < 1:
+        return result
+    half = len(nights) // 2
+    groups = {"cool": nights[:half], "warm": nights[-half:]}
+    for name, group in groups.items():
+        result[name] = {"temperature": round(mean(d["room"] for d in group), 1)}
+    for key in ("sleep", "gain"):
+        cool, warm = ([d[key] for d in g if d.get(key) is not None] for g in groups.values())
+        if min(len(cool), len(warm)) < 6:
+            continue
+        result["cool"][key], result["warm"][key] = round(mean(cool)), round(mean(warm))
+        error = (stdev(cool) ** 2 / len(cool) + stdev(warm) ** 2 / len(warm)) ** 0.5
+        # Two standard errors: below that, the gap is likely noise.
+        if error and abs(mean(cool) - mean(warm)) >= 2 * error:
+            result.setdefault("clear", []).append(key)
     return result
