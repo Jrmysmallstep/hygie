@@ -38,6 +38,7 @@ async def person(hass):
     registry, devices, ids = er.async_get(hass), dr.async_get(hass), {}
     for platform, sensors in {
         "garmin_connect": {"training_readiness": 80, "sleep_score": 82, "body_battery_most_recent": 55,
+                           "total_steps": 4000,
                            "recovery_time": (1.5, {"device_class": "duration", "unit_of_measurement": "h"}),
                            "weight": (70, {"measurement_time": "2020-01-01T00:00:00+00:00"}),
                            "last_activity": ("x", activity(1, 60)),
@@ -240,3 +241,54 @@ def test_cycling_power_is_not_mixed_with_other_sports():
         return _garmin_key(SimpleNamespace(translation_key="functional_threshold_power", unique_id=f"abc_ftp_{sport}"))
 
     assert (key("cycling"), key("running"), key("cross_country_skiing")) == ("ftp_cycling", "ftp_running", None)
+
+
+def summary(day, **extra):
+    return {"raw": {"totalSteps": 9000, "dailyStepGoal": 8000, "restingHeartRate": 55, "averageStressLevel": 30,
+        "moderateIntensityMinutes": 10, "vigorousIntensityMinutes": 20, "bodyBatteryActivityEventList": [
+            {"eventType": "SLEEP", "eventStartTimeGmt": f"{day}T00:30:00.0", "durationInMilliseconds": 25200000,
+             "bodyBatteryImpact": 40, "activityName": SECRET}, {"eventType": "?"}, None], **extra}}
+
+
+async def test_past_days_are_read_once(hass, person, ai):
+    asked = []
+
+    async def day_summary(call):
+        asked.append(call.data["date"])
+        return summary(call.data["date"])
+
+    hass.services.async_register("garmin_connect", "get_day_summary", day_summary, supports_response=SupportsResponse.ONLY)
+    with patch("custom_components.hygie.coordinator.DAY_PAUSE", 0):
+        entry = await setup(hass, person, reports=[])
+        assert len(asked) == len(set(asked)) == 28
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert len(asked) == 28
+    attributes = hass.states.get("sensor.hygie_alex_form_of_the_day").attributes
+    assert len(attributes["history"]) == 28
+    assert attributes["history"][-2]["sleep"] == 420 and attributes["history"][-2]["intensity"] == 50
+    assert attributes["events"][-1]["impact"] == 40 and SECRET not in str(attributes["events"])
+    entry.runtime_data.set_ai_enabled(True)
+    await entry.runtime_data.async_generate_now()
+    assert "previous_3_weeks_average" in ai[0]["instructions"]
+
+
+async def test_past_days_failure_waits(hass, person):
+    asked = []
+
+    async def day_summary(call):
+        asked.append(1)
+        raise HomeAssistantError("429")
+
+    hass.services.async_register("garmin_connect", "get_day_summary", day_summary, supports_response=SupportsResponse.ONLY)
+    entry = await setup(hass, person)
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(asked) == 1 and hass.states.get("sensor.hygie_alex_form_of_the_day").state == "sustained"
+
+
+def test_empty_day():
+    from custom_components.hygie.history import parse_day
+
+    assert parse_day(None) == {} == parse_day({"raw": None})
+    assert parse_day({"raw": {"totalSteps": None}}) == {"events": []}

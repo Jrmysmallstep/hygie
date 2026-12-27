@@ -2,7 +2,7 @@
 
 **Votre santé et votre sport en un coup d'œil dans Home Assistant.** Hygie réunit les mesures de votre montre et de votre balance, propose un niveau d'effort pour la journée et peut faire rédiger un rapport par une IA, si vous le souhaitez.
 
-Version **0.2.0**, première version de test. Projet communautaire, sans lien avec Garmin, Withings ou Home Assistant.
+Version **0.3.0**, première version de test. Projet communautaire, sans lien avec Garmin, Withings ou Home Assistant.
 
 ## Sources
 
@@ -34,10 +34,17 @@ type: custom:hygie-card
 title: Santé
 # profile: sensor.hygie_prenom_forme_du_jour   # si plusieurs personnes
 # background_mode: theme                       # glass (défaut) ou theme
-# sections: [forme, rapport, activite, coeur, sommeil, stress, entrainement, corps, seances]
+# show_graphs: false                          # masque la frise et les graphiques
+# sections: [forme, journee, rapport, activite, coeur, sommeil, stress, entrainement, corps, seances]
 ```
 
 Elle masque les mesures que votre montre ne fournit pas et reprend les couleurs du thème Hestia Weather s'il est installé. Son texte est en français pour le moment.
+
+## Frise et graphiques
+
+**Ma journée** montre les dernières 24 heures : sommeil, séances, récupération et stress repérés par Garmin, avec leur effet sur la Body Battery. Les blocs affichent les 7 derniers jours (pas, sommeil), les 4 dernières semaines (pouls, stress) et les minutes intensives par semaine.
+
+À la première installation, Hygie demande à Garmin Connect les 28 derniers jours, un toutes les trois secondes. Le score de sommeil et la VFC ne sont pas fournis pour le passé : leurs courbes se remplissent jour après jour. La courbe de Body Battery dépend de l'historique de Home Assistant.
 
 ## Forme du jour
 

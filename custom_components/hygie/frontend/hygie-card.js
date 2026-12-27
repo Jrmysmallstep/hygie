@@ -1,7 +1,7 @@
-/* Carte Hygie 0.2.0 */
+/* Carte Hygie 0.3.0 */
 (() => {
-  const VERSION = '0.2.0';
-  const SECTIONS = [['forme','Forme du jour'],['rapport','Rapport IA'],['activite','Activité'],['coeur','Cœur et oxygène'],['sommeil','Sommeil'],['stress','Stress'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
+  const VERSION = '0.3.0';
+  const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['activite','Activité'],['coeur','Cœur et oxygène'],['sommeil','Sommeil'],['stress','Stress'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
   const fmt = (v, d = 0) => v == null ? '–' : v.toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
@@ -53,9 +53,28 @@
   .m .v small{font-size:13px;font-weight:500;color:var(--fg2)}
   .m .v.txt{font-size:18px;line-height:1.5}
   .m .bar{height:5px;margin-top:4px}
+  .tl{position:relative;margin-top:2px}
+  .tl .curve{height:64px;width:100%;display:block;margin-bottom:4px;overflow:visible}
+  .tl .chips{position:relative;height:36px}
+  .tl .chip{position:absolute;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:9px;background:color-mix(in srgb,var(--c) 30%,transparent);font-size:12px;font-weight:700;white-space:nowrap}
+  .tl .chip::after{content:"";position:absolute;left:50%;top:100%;height:8px;width:2px;background:var(--c)}
+  .tl .chip ha-icon{--mdc-icon-size:15px}
+  .tl .track{position:relative;height:24px;border-radius:8px;background:color-mix(in srgb,var(--fg) 9%,transparent)}
+  .tl .track i{position:absolute;top:0;bottom:0;border-radius:7px;background:var(--c);min-width:5px;display:grid;place-items:center;color:#26334b}
+  .tl .track i ha-icon{--mdc-icon-size:15px}
+  .tl .now{position:absolute;right:-5px;top:50%;width:14px;height:14px;margin-top:-10px;border-radius:50%;background:var(--fg);border:3px solid var(--primary-background-color,#fff)}
+  .tl .hours{position:relative;height:18px;margin-top:6px;font-size:12px;color:var(--fg2)}.tl .hours span{position:absolute;transform:translateX(-50%)}.tl .hours span.end{transform:none;right:0;font-weight:700;color:var(--fg)}
+  .gr{display:grid;gap:7px;min-width:0}.gr .cap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--fg2)}.gr .cap b{color:var(--fg);font-weight:700}
+  .bars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:104px}
+  .bars div{display:grid;grid-template-rows:16px minmax(0,1fr) 18px;justify-items:center;font-size:11px;color:var(--fg2)}
+  .bars div i{align-self:end;width:min(100%,46px);height:var(--h);min-height:3px;border-radius:6px 6px 3px 3px;background:color-mix(in srgb,var(--c) 62%,transparent)}
+  .bars div.on i{background:var(--c)}.bars div.on{color:var(--fg);font-weight:700}
+  .bars div span{font-variant-numeric:tabular-nums;white-space:nowrap}.bars div em{font-style:normal;align-self:end}
+  .bars u{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--fg) 38%,transparent);bottom:calc(18px + (100% - 34px) * var(--g));pointer-events:none}
+  .line svg{width:100%;height:58px;display:block;overflow:visible;touch-action:pan-y}
   .s{font-size:12px;color:var(--fg2)}
   .leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--fg2)}.leg b{color:var(--fg);font-weight:700}
-  .leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}
+  .leg span.nb::before{display:none}.leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}
   .row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
   .row ha-icon{--mdc-icon-size:21px;color:var(--fg2)}.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
   .row .e{text-align:right;font-variant-numeric:tabular-nums}
@@ -72,11 +91,15 @@
   class HygieCard extends HTMLElement {
     constructor() { super(); this.attachShadow({mode:'open'}); this._hist = {}; this._sig = '';
       const open = ev => { if (ev.target.closest?.('[data-gen]')) { if (ev.type === 'click') this._generate(); return; } const el = ev.target.closest?.('[data-e]'); if (el?.dataset.e) this.dispatchEvent(new CustomEvent('hass-more-info', {bubbles:true, composed:true, detail:{entityId:el.dataset.e}})); };
+      this.shadowRoot.addEventListener('pointermove', e => this._read(e));
+      this.shadowRoot.addEventListener('pointerdown', e => this._read(e));
+      this.shadowRoot.addEventListener('pointerout', e => { const c = e.target.closest?.('[data-line]')?.parentNode.querySelector('[data-cap]'); if (c && e.pointerType === 'mouse') c.textContent = c.dataset.cap; });
       this.shadowRoot.addEventListener('click', open);
       this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { if (e.target.closest?.('[data-e]')) e.preventDefault(); open(e); } }); }
+    _read(ev) { const g = ev.target.closest?.('[data-line]'); if (!g) return; const cap = g.parentNode.querySelector('[data-cap]'), b = g.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * 300; cap.innerHTML = `<b>${esc(JSON.parse(g.dataset.line).reduce((a, p) => Math.abs(p[0] - x) < Math.abs(a[0] - x) ? p : a)[1])}</b>`; }
     static getStubConfig() { return {title:'Santé'}; }
-    static getConfigForm() { return {schema:[{name:'title',selector:{text:{}}},{name:'sections',selector:{select:{multiple:true,options:SECTIONS.map(([value,label])=>({value,label}))}}},{name:'profile',selector:{entity:{integration:'hygie',domain:'sensor',device_class:'enum'}}},{name:'background_mode',selector:{select:{options:[{value:'glass',label:'Verre'},{value:'theme',label:'Fond du thème'}]}}}],
-      computeLabel:s=>({title:'Titre',sections:'Sections affichées',profile:'Personne (capteur Forme du jour)',background_mode:'Fond'}[s.name]||s.name)}; }
+    static getConfigForm() { return {schema:[{name:'title',selector:{text:{}}},{name:'sections',selector:{select:{multiple:true,options:SECTIONS.map(([value,label])=>({value,label}))}}},{name:'profile',selector:{entity:{integration:'hygie',domain:'sensor',device_class:'enum'}}},{name:'show_graphs',default:true,selector:{boolean:{}}},{name:'background_mode',selector:{select:{options:[{value:'glass',label:'Verre'},{value:'theme',label:'Fond du thème'}]}}}],
+      computeLabel:s=>({title:'Titre',sections:'Sections affichées',profile:'Personne (capteur Forme du jour)',show_graphs:'Graphiques et frise',background_mode:'Fond'}[s.name]||s.name)}; }
     setConfig(c) { if (c.sections && !Array.isArray(c.sections)) throw new Error('« sections » doit être une liste'); this._c = {title:'Santé', background_mode:'glass', entities:{}, ...c}; this._sig = ''; this._map = null; if (this._hass) this.hass = this._hass; }
     getCardSize() { return 14; }
     getGridOptions() { return {columns:12, min_columns:6}; }
@@ -87,7 +110,7 @@
       const ids = [...new Set([...Object.values(this._map), ...Object.values(this._own)])];
       const sig = ids.map(i => h.states[i]?.last_updated).join('|');
       if (sig === this._sig && this._drawn) return;
-      this._sig = sig; this._render(); this._loadHistory();
+      this._sig = sig; this._render(); this._loadHistory(); this._loadBattery();
     }
     _discover() {
       const c = this._c, list = Object.entries(this._hass.entities || {}).filter(([, e]) => e.platform === 'hygie');
@@ -111,6 +134,41 @@
       const p = d.map(x => `${((x.t - t0) / dt * 300).toFixed(1)},${(54 - (x.v - lo) / r * 46).toFixed(1)}`);
       return `<svg class="sp" viewBox="0 0 300 62" preserveAspectRatio="none" role="img" aria-label="Évolution sur 30 jours, de ${fmt(v[0],1)} à ${fmt(v.at(-1),1)}"><polyline points="${p.join(' ')}" fill="none" stroke="var(--wind)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`; }
 
+    get _days() { return this._c.show_graphs === false ? [] : this._hass.states[this._form]?.attributes.history || []; }
+    _iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    _bars(k, label, show, color, goal = null) {
+      const by = Object.fromEntries(this._days.map(x => [x.d, x])), l = [];
+      for (let i = 6; i >= 0; i--) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); l.push({d, v: by[this._iso(d)]?.[k]}); }
+      const v = l.map(x => x.v).filter(x => x != null); if (v.length < 2) return '';
+      const max = Math.max(...v, goal || 0) || 1, past = l.slice(0, 6).map(x => x.v).filter(x => x != null), avg = past.reduce((a, b) => a + b, 0) / (past.length || 1);
+      return `<div class="gr" style="--c:var(--${color})"><div class="cap"><span>${label}, 7 derniers jours</span><span>moyenne <b>${show(avg)}</b></span></div><div class="bars" role="img" aria-label="${label} : ${l.map(x => `${x.d.toLocaleDateString('fr-FR', {weekday:'long'})} ${x.v == null ? 'pas de donnée' : show(x.v)}`).join(', ')}">${goal ? `<u style="--g:${goal / max}"></u>` : ''}${l.map((x, i) => `<div${i === 6 ? ' class="on"' : ''}><span>${x.v == null ? '' : show(x.v)}</span><i style="--h:${x.v == null ? 0 : clamp(x.v / max * 100, 0, 100)}%"></i><em>${x.d.toLocaleDateString('fr-FR', {weekday:'short'}).replace('.', '')}</em></div>`).join('')}</div></div>`;
+    }
+    _line(k, label, unit, color) {
+      const d = this._days.filter(x => x[k] != null); if (d.length < 4) return '';
+      const v = d.map(x => x[k]), lo = Math.min(...v), hi = Math.max(...v), t = d.map(x => +new Date(x.d + 'T12:00')), x = i => (t[i] - t[0]) / (t.at(-1) - t[0]) * 300, y = z => 50 - (z - lo) / (hi - lo || 1) * 42;
+      const pts = v.map((z, i) => `${x(i).toFixed(1)},${y(z).toFixed(1)}`), day = s => new Date(s + 'T12:00').toLocaleDateString('fr-FR', {day:'numeric', month:'short'});
+      return `<div class="gr line" style="--c:var(--${color})"><div class="cap"><span>${label}, ${d.length > 21 ? '4 semaines' : `${d.length} jours`}</span><span data-cap="entre ${fmt(lo)} et ${fmt(hi)} ${unit}">entre <b>${fmt(lo)}</b> et <b>${fmt(hi)}</b> ${unit}</span></div><svg viewBox="0 0 300 58" preserveAspectRatio="none" role="img" aria-label="${label} : de ${fmt(v[0])} à ${fmt(v.at(-1))} ${unit}, entre ${fmt(lo)} et ${fmt(hi)}" data-line="${esc(JSON.stringify(d.map((z, i) => [Math.round(x(i)), `${day(z.d)} : ${fmt(z[k])} ${unit}`])))}"><polygon points="0,58 ${pts.join(' ')} 300,58" fill="var(--c)" opacity=".2"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><div class="cap"><span>${day(d[0].d)}</span><span>${day(d.at(-1).d)}</span></div></div>`;
+    }
+    _weeks(goal) {
+      const w = {}; for (const x of this._days) if (x.intensity != null) { const d = new Date(x.d + 'T12:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); const k = this._iso(d); w[k] = (w[k] || 0) + x.intensity; }
+      return Object.entries(w).sort().slice(-4).map(([d, v]) => ({d, v}));
+    }
+    _weekBars(goal) {
+      const w = this._weeks(); if (w.length < 2) return ''; const max = Math.max(...w.map(x => x.v), goal || 0) || 1;
+      return `<div class="gr" style="--c:var(--calm)"><div class="cap"><span>Minutes intensives par semaine</span>${goal ? `<span>objectif <b>${fmt(goal)}</b></span>` : ''}</div><div class="bars">${goal ? `<u style="--g:${goal / max}"></u>` : ''}${w.map((x, i) => `<div${i === w.length - 1 ? ' class="on"' : ''}><span>${fmt(x.v)}</span><i style="--h:${x.v / max * 100}%"></i><em>${i === w.length - 1 ? 'cette sem.' : new Date(x.d + 'T12:00').toLocaleDateString('fr-FR', {day:'numeric', month:'short'})}</em></div>`).join('')}</div></div>`;
+    }
+    _journee() {
+      if (this._c.show_graphs === false) return '';
+      const end = Date.now(), t0 = end - 864e5, pc = t => clamp((t - t0) / 864e5 * 100, 0, 100), hhmm = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+      const K = {sleep:['wind','weather-night','Sommeil'], nap:['wind','weather-night','Sieste'], activity:['calm','run','Séance'], recovery:['cold','leaf','Récupération'], stress:['level2','flash','Stress']};
+      const ev = (this._hass.states[this._form]?.attributes.events || []).map(e => ({...e, s:+new Date(e.start), k:K[e.type]})).map(e => ({...e, f:e.s + e.minutes * 6e4})).filter(e => e.k && e.f > t0 && e.s < end);
+      const bb = (this._bb || []).filter(x => x.t >= t0); if (!ev.length && bb.length < 3) return '';
+      const ic = e => e.type === 'activity' ? (SPORT.find(x => x[0].test(String(e.sport || '').toLowerCase())) || [0, 'run'])[1] : e.k[1];
+      let last = -99; const chips = [...ev].filter(e => e.impact).sort((a, b) => a.s - b.s).filter(e => { const x = pc((Math.max(e.s, t0) + Math.min(e.f, end)) / 2); if (x < 6 || x > 94 || x - last < 12) return false; last = e.x = x; return true; });
+      const hours = []; const h = new Date(t0); h.setMinutes(0, 0, 0); for (let i = 1; i <= 24; i++) { const t = +h + i * 36e5, hr = new Date(t).getHours(); if (hr % 6 === 0 && pc(t) > 3 && pc(t) < 90) hours.push(`<span style="left:${pc(t)}%">${hr === 0 ? 'minuit' : hr === 12 ? 'midi' : `${hr} h`}</span>`); }
+      const y = v => 60 - v / 100 * 54, p = bb.map(x => `${(pc(x.t) * 3).toFixed(1)},${y(x.v).toFixed(1)}`), used = [...new Set(ev.map(e => e.type))];
+      return `<section><div class="in"><div class="h">${icon('timeline-clock-outline')}Ma journée<span class="r">dernières 24 heures</span></div><div class="tl">${bb.length > 2 ? `<div class="gr"><div class="cap"><span>Body Battery</span><span>entre <b>${fmt(Math.min(...bb.map(x => x.v)))}</b> et <b>${fmt(Math.max(...bb.map(x => x.v)))}</b></span></div></div><svg class="curve" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Body Battery, de ${fmt(bb[0].v)} à ${fmt(bb.at(-1).v)}"><polygon points="${p[0].split(',')[0]},64 ${p.join(' ')} 300,64" fill="var(--fg2)" opacity=".16"/><polyline points="${p.join(' ')}" fill="none" stroke="var(--fg2)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` : ''}${chips.length ? `<div class="chips">${chips.map(e => `<span class="chip" style="left:${e.x}%;--c:var(--${e.k[0]})">${icon(ic(e))}${e.impact > 0 ? '+' : '−'}${Math.abs(e.impact)}</span>`).join('')}</div>` : ''}<div class="track">${ev.map(e => { const a = pc(e.s), w = pc(e.f) - a; return `<i style="left:${a}%;width:${w}%;--c:var(--${e.k[0]})" title="${e.k[2]}, ${hhmm(e.s)} à ${hhmm(e.f)}">${w > 5 ? icon(ic(e)) : ''}</i>`; }).join('')}<span class="now"></span></div><div class="hours">${hours.join('')}<span class="end">maintenant</span></div></div><div class="leg">${used.map(k => `<span style="--c:var(--${K[k][0]})">${K[k][2]} <b>${hm(ev.filter(e => e.type === k).reduce((n, e) => n + e.minutes, 0))}</b></span>`).join('')}${chips.length ? '<span class="nb">+ / − : effet sur la Body Battery</span>' : ''}</div></div></section>`;
+    }
     _forme() {
       const bb = this._n('body_battery_most_recent'), rk = this._pick('training_readiness','morning_training_readiness'), rd = this._n(rk), sl = this._n('sleep_score'), hrv = HRV[this._s('hrv_status')?.state], rec = this._min('recovery_time');
       if ([bb, rd, sl].every(x => x == null)) return '';
@@ -134,18 +192,18 @@
       this._busy = false; this._render();
     }
     _activite() { const st = this._n('total_steps'), go = this._n('daily_step_goal'), d = this._n('total_distance'), du = this._s('total_distance')?.attributes.unit_of_measurement, im = this._min('total_intensity_minutes'), ig = this._min('intensity_goal');
-      return this._sec('walk','Activité',`<div class="g">${this._m('total_steps','Pas',fmt(st),'',go ? `objectif ${fmt(go)}` : '',go && st != null ? [st/go*100,'calm'] : null)}${this._m('total_distance','Distance',fmt(d == null ? null : du === 'm' ? d/1000 : d,1),'km')}${this._m('floors_ascended','Étages montés',fmt(this._n('floors_ascended')))}${this._m('active_calories','Calories actives',fmt(this._n('active_calories')),'kcal')}${this._m('total_intensity_minutes','Minutes intensives',fmt(im),'min',ig ? `aujourd’hui, objectif ${fmt(ig)} par semaine` : '')}</div>`.replace('<div class="g"></div>',''),'','activity'); }
+      return this._sec('walk','Activité',`<div class="g">${this._m('total_steps','Pas',fmt(st),'',go ? `objectif ${fmt(go)}` : '',go && st != null ? [st/go*100,'calm'] : null)}${this._m('total_distance','Distance',fmt(d == null ? null : du === 'm' ? d/1000 : d,1),'km')}${this._m('floors_ascended','Étages montés',fmt(this._n('floors_ascended')))}${this._m('active_calories','Calories actives',fmt(this._n('active_calories')),'kcal')}${this._m('total_intensity_minutes','Minutes intensives',fmt(im),'min',ig ? `aujourd’hui, ${fmt(this._weeks().at(-1)?.v ?? im)} sur ${fmt(ig)} cette semaine` : '')}</div>`.replace('<div class="g"></div>','')+this._bars('steps','Pas',v => v >= 1000 ? `${fmt(v/1000,1)} k` : fmt(v),'calm',go)+this._weekBars(ig),'','activity'); }
     _coeur() { const a7 = this._n('last_7_days_avg_resting_heart_rate'), lo = this._n('min_heart_rate'), hi = this._n('max_heart_rate'), ls = this._n('lowest_spo2'), sk = this._pick('latest_spo2','avg_spo2');
-      return this._sec('heart-outline','Cœur et oxygène',`<div class="g">${this._m('resting_heart_rate','Au repos',fmt(this._n('resting_heart_rate')),'bpm',a7 != null ? `moyenne 7 jours : ${fmt(a7)}` : '')}${this._m('latest_heart_rate','Dernière mesure',fmt(this._n('latest_heart_rate')),'bpm',lo != null && hi != null ? `de ${fmt(lo)} à ${fmt(hi)} aujourd’hui` : '')}${this._m(sk,'Oxymètre (SpO₂)',fmt(this._n(sk)),'%',ls != null ? `minimum ${fmt(ls)} %` : '')}${this._m('latest_respiration','Respiration',fmt(this._n('latest_respiration')),'par min')}${this._n('diastolic_blood_pressure') != null ? this._m('systolic_blood_pressure','Tension',this._n('systolic_blood_pressure') == null ? null : `${fmt(this._n('systolic_blood_pressure'))}/${fmt(this._n('diastolic_blood_pressure'))}`,'mmHg') : ''}${this._m('vascular_age','Âge vasculaire',fmt(this._n('vascular_age')),'ans')}${this._m('pulse_wave_velocity','Vitesse d’onde de pouls',fmt(this._n('pulse_wave_velocity'),1),'m/s')}</div>`.replace('<div class="g"></div>',''),'','heart'); }
+      return this._sec('heart-outline','Cœur et oxygène',`<div class="g">${this._m('resting_heart_rate','Au repos',fmt(this._n('resting_heart_rate')),'bpm',a7 != null ? `moyenne 7 jours : ${fmt(a7)}` : '')}${this._m('latest_heart_rate','Dernière mesure',fmt(this._n('latest_heart_rate')),'bpm',lo != null && hi != null ? `de ${fmt(lo)} à ${fmt(hi)} aujourd’hui` : '')}${this._m(sk,'Oxymètre (SpO₂)',fmt(this._n(sk)),'%',ls != null ? `minimum ${fmt(ls)} %` : '')}${this._m('latest_respiration','Respiration',fmt(this._n('latest_respiration')),'par min')}${this._n('diastolic_blood_pressure') != null ? this._m('systolic_blood_pressure','Tension',this._n('systolic_blood_pressure') == null ? null : `${fmt(this._n('systolic_blood_pressure'))}/${fmt(this._n('diastolic_blood_pressure'))}`,'mmHg') : ''}${this._m('vascular_age','Âge vasculaire',fmt(this._n('vascular_age')),'ans')}${this._m('pulse_wave_velocity','Vitesse d’onde de pouls',fmt(this._n('pulse_wave_velocity'),1),'m/s')}</div>`.replace('<div class="g"></div>','')+this._line('rhr','Pouls au repos','bpm','heat'),'','heart'); }
     _sommeil() { const clock = k => { const d = new Date(this._s(k)?.state); return isNaN(d) ? '' : d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); }, sc = this._n('sleep_score'), q = SLEEPQ[String(this._s('sleep_score')?.attributes.qualifier || '').toLowerCase()], du = this._min(this._pick('sleep_duration','sleeping_time')), ne = this._min('sleep_need');
       const w = this._stack([['Profond',this._min('deep_sleep'),'var(--wind)'],['Léger',this._min('light_sleep'),'var(--cold)'],['Paradoxal',this._min('rem_sleep'),'var(--calm)'],['Éveillé',this._min('awake_sleep'),'var(--level2)']]);
       const g = this._m('sleep_score','Score',fmt(sc),'/ 100',q ? q[0] : '') + this._m(this._pick('sleep_duration','sleeping_time'),'Durée',hm(du),'',[clock('bedtime') && clock('wake_time') && `${clock('bedtime')} à ${clock('wake_time')}`, ne && `besoin ${hm(ne)}`].filter(Boolean).join(', ')) + this._m('avg_sleep_heart_rate','Pouls moyen',fmt(this._n('avg_sleep_heart_rate')),'bpm') + this._m('sleep_body_battery_change','Body Battery',this._n('sleep_body_battery_change') == null ? null : (this._n('sleep_body_battery_change') > 0 ? '+' : '') + fmt(this._n('sleep_body_battery_change')),'','gagné cette nuit');
-      return this._sec('weather-night','Sommeil',(g ? `<div class="g">${g}</div>` : '') + w,'','sleep'); }
+      return this._sec('weather-night','Sommeil',(g ? `<div class="g">${g}</div>` : '') + w+this._bars('sleep','Sommeil',v => `${Math.floor(Math.round(v)/60)}h${String(Math.round(v)%60).padStart(2,'0')}`,'wind',ne)+this._line('sleep_score','Score de sommeil','sur 100','wind'),'','sleep'); }
     _stress() { const q = STRESS[this._s('stress_qualifier')?.state], a = this._n('avg_stress_level');
-      return this._sec('head-heart-outline','Stress',this._stack([['Repos',this._min('rest_stress_duration'),'var(--cold)'],['Faible',this._min('low_stress_duration'),'var(--level1)'],['Moyen',this._min('medium_stress_duration'),'var(--level2)'],['Élevé',this._min('high_stress_duration'),'var(--level3)']]),[a != null && `moyenne ${fmt(a)}`,q?.[0]].filter(Boolean).join(', '),'stress'); }
+      return this._sec('head-heart-outline','Stress',this._stack([['Repos',this._min('rest_stress_duration'),'var(--cold)'],['Faible',this._min('low_stress_duration'),'var(--level1)'],['Moyen',this._min('medium_stress_duration'),'var(--level2)'],['Élevé',this._min('high_stress_duration'),'var(--level3)']])+this._line('stress','Stress moyen','sur 100','level2'),[a != null && `moyenne ${fmt(a)}`,q?.[0]].filter(Boolean).join(', '),'stress'); }
     _entrainement() { const ld = this._hass.states[this._form]?.attributes.training_load || {}, t = TRAIN[this._s('training_status')?.state], h = HRV[this._s('hrv_status')?.state], n = this._n('hrv_last_night_avg'), w = this._n('hrv_weekly_avg'), b = this._s('hrv_baseline')?.attributes || {}, vk = this._pick('vo2_max','vo2_max_cycling'), fa = this._n('fitness_age'), ca = this._n('chronological_age');
       const base = b.balancedLow && b.balancedUpper ? `, plage ${b.balancedLow}–${b.balancedUpper}` : '';
-      return this._sec('chart-timeline-variant','Entraînement',`<div class="g">${t && this._s('training_status').state !== 'no_status' ? this._m('training_status','Statut',t[0],'','',null,true) : ''}${h ? this._m('hrv_status','Statut VFC',h[0],'',[n != null && `nuit ${fmt(n)} ms`,w != null && `7 jours ${fmt(w)} ms`].filter(Boolean).join(', ') + base,null,true) : ''}${this._m(vk,'VO₂ max',fmt(this._n(vk)))}${this._m('fitness_age','Âge physique',fmt(fa),'ans',ca != null ? `âge réel ${fmt(ca)}` : '')}${this._m('endurance_score','Score d’endurance',fmt(this._n('endurance_score')))}${this._m('hill_score','Score en côte',fmt(this._n('hill_score')))}${ld.acute != null ? this._m('training_status','Charge aiguë',fmt(ld.acute),'',ld.range_high ? `plage conseillée ${fmt(ld.range_low)} à ${fmt(ld.range_high)}` : '') : ''}${FOCUS[ld.focus] ? this._m('training_status','Équilibre de charge',FOCUS[ld.focus],'','',null,true) : ''}${this._m('lactate_threshold_hr','Seuil lactique',fmt(this._n('lactate_threshold_hr')),'bpm')}${this._m('ftp_cycling','FTP vélo',fmt(this._n('ftp_cycling')),'W')}</div>`.replace('<div class="g"></div>',''),'','training'); }
+      return this._sec('chart-timeline-variant','Entraînement',`<div class="g">${t && this._s('training_status').state !== 'no_status' ? this._m('training_status','Statut',t[0],'','',null,true) : ''}${h ? this._m('hrv_status','Statut VFC',h[0],'',[n != null && `nuit ${fmt(n)} ms`,w != null && `7 jours ${fmt(w)} ms`].filter(Boolean).join(', ') + base,null,true) : ''}${this._m(vk,'VO₂ max',fmt(this._n(vk)))}${this._m('fitness_age','Âge physique',fmt(fa),'ans',ca != null ? `âge réel ${fmt(ca)}` : '')}${this._m('endurance_score','Score d’endurance',fmt(this._n('endurance_score')))}${this._m('hill_score','Score en côte',fmt(this._n('hill_score')))}${ld.acute != null ? this._m('training_status','Charge aiguë',fmt(ld.acute),'',ld.range_high ? `plage conseillée ${fmt(ld.range_low)} à ${fmt(ld.range_high)}` : '') : ''}${FOCUS[ld.focus] ? this._m('training_status','Équilibre de charge',FOCUS[ld.focus],'','',null,true) : ''}${this._m('lactate_threshold_hr','Seuil lactique',fmt(this._n('lactate_threshold_hr')),'bpm')}${this._m('ftp_cycling','FTP vélo',fmt(this._n('ftp_cycling')),'W')}</div>`.replace('<div class="g"></div>','')+this._line('hrv','VFC nocturne','ms','calm'),'','training'); }
     _corps() { const wk = 'weight', w = this._n(wk), d = this._hist[wk]; if (w == null) return ''; const at = this._s(wk).attributes.measurement_time, stale = at && Date.now() - new Date(at) > 14*864e5, df = !stale && d?.length > 1 ? d.at(-1).v - d[0].v : null, fk = 'fat_ratio', mk = 'muscle_mass';
       const g = this._m(fk,'Masse grasse',fmt(this._n(fk),1),'%') + this._m(mk,'Masse musculaire',fmt(this._n(mk),1),'kg') + this._m('bmi','IMC',fmt(this._n('bmi'),1)) + this._m('fat_free_mass','Masse maigre',fmt(this._n('fat_free_mass'),1),'kg');
       return this._sec('scale-bathroom','Corps',`<div class="body"><div class="g">${this._m(wk,'Poids',fmt(w,1),'kg',df != null ? `${df > 0 ? '+' : df < 0 ? '−' : ''}${fmt(Math.abs(df),1)} kg sur la période` : '')}${g}</div>${!stale && d?.length > 1 ? `<div>${this._spark(wk)}<span class="s">30 derniers jours</span></div>` : ''}</div>`,stale ? `pesée du ${new Date(at).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}` : '','body'); }
@@ -153,6 +211,13 @@
       return this._sec('dumbbell','Dernières séances',l.map(a => { const ty = String(a.activityType?.typeKey || a.activityType || ''), sp = SPORT.find(x => x[0].test(ty)) || [0,'heart-pulse','Séance'], dt = new Date(String(a.startTime).replace(' ', 'T'));
         return `<div class="row">${icon(sp[1])}<div><b>${esc(a.activityName || sp[2])}</b><span class="s">${isNaN(dt) ? '' : dt.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</span></div><div class="e"><b>${hm((a.movingDuration || a.duration || 0)/60)}</b><span class="s">${[a.distance > 100 && `${fmt(a.distance/1000,1)} km`,a.averageHR && `${fmt(a.averageHR)} bpm`].filter(Boolean).join(', ')}</span></div></div>`; }).join(''), wk); }
 
+    async _loadBattery() {
+      const id = this._map.body_battery_most_recent, now = Date.now();
+      if (!id || !this._hass.callWS || (this._bAt && now - this._bAt < 3e5 && this._bId === id)) return; this._bAt = now; this._bId = id;
+      try { const r = await this._hass.callWS({type:'history/history_during_period', start_time:new Date(now - 864e5).toISOString(), entity_ids:[id], minimal_response:true, no_attributes:true, significant_changes_only:false});
+        this._bb = (r[id] || []).map(x => ({t:(x.lc ?? x.lu) * 1000, v:parseFloat(x.s)})).filter(x => Number.isFinite(x.v));
+        if (this._bb.length) this._bb.push({t:now, v:this._bb.at(-1).v}); this._render(); } catch (e) { console.warn('hygie-card : courbe indisponible', e); }
+    }
     async _loadHistory() {
       const k = 'weight', id = this._map[k], now = Date.now();
       if (!id || !this._hass.callWS || (this._hAt && now - this._hAt < 3600e3 && this._hId === id)) return; this._hAt = now; this._hId = id;
@@ -161,7 +226,7 @@
     }
     _render() {
       this._drawn = true; const order = this._c.sections?.length ? this._c.sections : SECTIONS.map(x => x[0]);
-      const known = order.filter(s => SECTIONS.some(x => x[0] === s)), wide = s => s === 'forme' || s === 'rapport', draw = l => l.map(s => this['_' + s]()).join('');
+      const known = order.filter(s => SECTIONS.some(x => x[0] === s)), wide = s => ['forme','journee','rapport'].includes(s), draw = l => l.map(s => this['_' + s]()).join('');
       const rest = draw(known.filter(s => !wide(s))), body = draw(known.filter(wide)) + (rest && `<div class="cols">${rest}</div>`);
       const html = `<style>${CSS}</style><ha-card class="${this._c.background_mode === 'theme' ? 'theme' : ''}">${body || `<section><div class="in"><div class="h">${icon('heart-pulse')}${esc(this._c.title)}</div><div class="empty">${this._form ? 'Aucune mesure disponible pour le moment. Vérifiez que Garmin Connect ou Withings est bien connecté.' : 'Ajoutez d’abord l’intégration Hygie dans Paramètres, Appareils et services.'}</div></div></section>`}</ha-card>`;
       if (html !== this._html) { this._html = html; this.shadowRoot.innerHTML = html; }

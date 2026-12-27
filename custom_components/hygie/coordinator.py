@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 import logging
@@ -22,6 +23,7 @@ from .const import (
     DEFAULT_MORNING_TIME, DOMAIN, REPORT_ACTIVITY, REPORT_MANUAL, REPORT_MORNING,
     REPORT_WEEKLY, REPORTS,
 )
+from .history import HISTORY_DAYS, missing_days, parse_day, public_history, recent_events, trends
 from .report import build_data, build_instructions, build_structure, parse_answer
 from .sources import GARMIN, WITHINGS, find_sources
 
@@ -34,6 +36,7 @@ MORNING_WINDOW = timedelta(hours=4)
 MORNING_PATIENCE = timedelta(hours=2)
 WEEKLY_HOUR = 19
 STALE_WEIGHT = timedelta(days=14)
+DAY_PAUSE = 3  # seconds between two past days, to stay well under Garmin's limits
 _MINUTES = {"s": 1 / 60, "min": 1, "h": 60, "d": 1440}
 
 
@@ -45,6 +48,8 @@ class HygieData:
     day: Day = field(default_factory=Day)
     weight_trend: float | None = None
     load: dict[str, Any] = field(default_factory=dict)
+    history: list[dict[str, Any]] = field(default_factory=list)
+    events: list[dict[str, Any]] = field(default_factory=list)
 
 
 class HygieCoordinator(DataUpdateCoordinator[HygieData]):
@@ -66,6 +71,8 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         self._unwatch: Any = None
         self._trend: tuple[datetime, str, float | None] | None = None
         self._ai_retry_at: datetime | None = None
+        self._reading_days = False
+        self._days_retry_at: datetime | None = None
 
     # --- lifecycle -------------------------------------------------------
 
@@ -139,6 +146,10 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         self._read(sources)
         day = analyse(self._values, self._sessions(sources), dt_util.now())
         data = HygieData(sources, day, await self._async_weight_trend(sources.get("weight")), self._load(sources))
+        self._remember_today()
+        days, today = self._days, dt_util.now().date()
+        data.history, data.events = public_history(days, today), recent_events(days, today)
+        self._read_days(sources)
         self._schedule_reports(data)
         return data
 
@@ -156,6 +167,74 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
     @callback
     def _source_changed(self, event: Event) -> None:
         self.config_entry.async_create_task(self.hass, self.async_request_refresh())
+
+    # --- past days -------------------------------------------------------
+
+    @property
+    def _days(self) -> dict[str, dict[str, Any]]:
+        return self.memory.setdefault("days", {})
+
+    @callback
+    def _remember_today(self) -> None:
+        """Garmin's daily summary has no sleep score or HRV: keep them as they come."""
+        now = dt_util.now()
+        woke = dt_util.parse_datetime(str(self._values.get("wake_time", "")))
+        if woke is None or dt_util.as_local(woke).date() != now.date():
+            return
+        found = {
+            name: round(value)
+            for key, name in (("sleep_score", "sleep_score"), ("hrv_last_night_avg", "hrv"))
+            if isinstance(value := self._values.get(key), int | float)
+        }
+        day = self._days.setdefault(now.date().isoformat(), {})
+        if any(day.get(key) != value for key, value in found.items()):
+            day.update(found)
+            self._save()
+
+    @callback
+    def _read_days(self, sources: dict[str, str]) -> None:
+        """Fill in missing days in the background, gently."""
+        now = dt_util.now()
+        entity_id = sources.get("total_steps") or sources.get("body_battery_most_recent")
+        if (
+            self._reading_days or entity_id is None
+            or (self._days_retry_at and now < self._days_retry_at)
+            or not self.hass.services.has_service(GARMIN, "get_day_summary")
+            or not (wanted := missing_days(self._days, now.date(), now))
+        ):
+            return
+        self._reading_days = True
+        self.config_entry.async_create_background_task(
+            self.hass, self._async_read_days(entity_id, wanted), "hygie past days"
+        )
+
+    async def _async_read_days(self, entity_id: str, wanted: list[Any]) -> None:
+        try:
+            for index, day in enumerate(wanted):
+                if index:
+                    await asyncio.sleep(DAY_PAUSE)
+                answer = await self.hass.services.async_call(
+                    GARMIN, "get_day_summary", {"date": day.isoformat(), "entity_id": entity_id},
+                    blocking=True, return_response=True,
+                )
+                kept = self._days.setdefault(day.isoformat(), {})
+                kept.update(parse_day(answer), read=dt_util.now().isoformat())
+        except Exception as err:  # noqa: BLE001 - graphs can wait
+            self._days_retry_at = dt_util.now() + timedelta(hours=1)
+            _LOGGER.info("Past days are not available yet, trying again in an hour: %s", err)
+        else:
+            self._days_retry_at = None
+        finally:
+            self._reading_days = False
+            oldest = (dt_util.now().date() - timedelta(days=2 * HISTORY_DAYS)).isoformat()
+            for key in [key for key in self._days if key < oldest]:
+                del self._days[key]
+            self._save()
+        if self.data:
+            today = dt_util.now().date()
+            self.data.history = public_history(self._days, today)
+            self.data.events = recent_events(self._days, today)
+            self.async_update_listeners()
 
     async def _async_weight_trend(self, entity_id: str | None) -> float | None:
         """Change between the first and the last weigh-in of the past 30 days."""
@@ -295,6 +374,10 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             self._values, self._units, day, options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES),
             self.data.weight_trend if self.data else None, self._load(sources), now,
         )
+        if found := trends(
+            self._days, now.date(), set(options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES))
+        ):
+            payload["trends"] = found
         insights = options.get(CONF_INSIGHTS, True)
         call: dict[str, Any] = {
             "task_name": f"Hygie {kind}",
