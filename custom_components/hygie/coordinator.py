@@ -300,7 +300,11 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             answer = await self.hass.services.async_call(
                 "ai_task", "generate_data", call, blocking=True, return_response=True
             )
-        except HomeAssistantError:
+        except HomeAssistantError as err:
+            if "entity_id" not in call and "preferred entity" in str(err):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="no_model"
+                ) from err
             raise
         except Exception as err:
             raise HomeAssistantError(f"AI error: {err}") from err

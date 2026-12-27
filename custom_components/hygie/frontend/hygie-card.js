@@ -1,6 +1,6 @@
-/* Carte Hygie 0.1.0 */
+/* Carte Hygie 0.1.2 */
 (() => {
-  const VERSION = '0.1.0';
+  const VERSION = '0.1.2';
   const SECTIONS = [['forme','Forme du jour'],['rapport','Rapport IA'],['activite','Activité'],['coeur','Cœur et oxygène'],['sommeil','Sommeil'],['stress','Stress'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -119,11 +119,11 @@
       if (this._hass.states[this._own.ai]?.state !== 'on') return '';
       const s = this._hass.states[this._own.report], t = s?.attributes.text, at = t && new Date(s.state);
       const btn = this._own.generate_report ? `<button class="act" data-gen${this._busy ? ' disabled' : ''}>${this._busy ? 'Rédaction…' : 'Actualiser'}</button>` : '';
-      return this._sec('text-box-outline', KIND[s?.attributes.kind] || 'Rapport IA', `<p class="rap">${this._err ? esc(this._err) : t ? esc(t) : 'Aucun rapport pour le moment.'}</p>${at && !isNaN(at) ? `<span class="s">Rédigé par IA ${at.toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit'})}. Ce n’est pas un avis médical.</span>` : ''}`, btn);
+      return this._sec('text-box-outline', KIND[s?.attributes.kind] || 'Rapport IA', `<p class="rap">${this._err ? esc(this._err.replace('Validation error: ', '')) : t ? esc(t) : 'Aucun rapport pour le moment.'}</p>${at && !isNaN(at) ? `<span class="s">Rédigé par IA ${at.toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit'})}. Ce n’est pas un avis médical.</span>` : ''}`, btn);
     }
     async _generate() {
       if (this._busy) return; this._busy = true; this._err = ''; this._render();
-      try { await this._hass.callService('button', 'press', {entity_id:this._own.generate_report}); }
+      try { await this._hass.callService('button', 'press', {entity_id:this._own.generate_report}, undefined, false); }
       catch (e) { this._err = `Le rapport n’a pas pu être rédigé : ${e.message || 'erreur inconnue'}`; }
       this._busy = false; this._render();
     }

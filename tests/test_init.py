@@ -178,3 +178,15 @@ async def test_any_device_of_the_account_works(hass, person):
     scale = devices.async_get_or_create(config_entry_id=account, identifiers={("withings", "scale")})
     entry = await setup(hass, {**person, "withings": scale.id})
     assert entry.runtime_data.data.sources["weight"] == "sensor.withings_u_weight_kg"
+
+
+async def test_missing_model_is_explained(hass, person):
+    async def generate(call):
+        raise HomeAssistantError("No entity_id provided and no preferred entity set")
+
+    hass.services.async_register("ai_task", "generate_data", generate, supports_response=SupportsResponse.ONLY)
+    entry = await setup(hass, person, reports=[])
+    entry.runtime_data.set_ai_enabled(True)
+    with pytest.raises(ServiceValidationError) as error:
+        await entry.runtime_data.async_generate_now()
+    assert error.value.translation_key == "no_model"

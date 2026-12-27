@@ -49,7 +49,7 @@
           "notify_entity": "Envoyer le rapport à"
         },
         "data_description": {
-          "ai_task_entity": "Vide : le modèle préféré de Home Assistant est utilisé.",
+          "ai_task_entity": "À choisir pour utiliser l’IA, sauf si un modèle préféré est déjà défini dans Home Assistant.",
           "morning_time": "Le rapport attend la synchronisation de la nuit, pendant deux heures au plus.",
           "notify_entity": "Le texte peut s’afficher sur l’écran verrouillé du téléphone.",
           "categories": "Décochez ce que l’IA ne doit pas recevoir. Le poids est décoché par défaut.",
@@ -132,6 +132,9 @@
     },
     "empty_answer": {
       "message": "L’IA n’a renvoyé aucun texte."
+    },
+    "no_model": {
+      "message": "Choisissez d’abord un modèle d’IA : Paramètres, Appareils et services, Hygie, Configurer."
     }
   }
 }

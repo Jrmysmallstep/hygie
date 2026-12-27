@@ -49,7 +49,7 @@
           "notify_entity": "Send the report to"
         },
         "data_description": {
-          "ai_task_entity": "Empty: Home Assistant’s preferred model is used.",
+          "ai_task_entity": "Required to use the AI, unless Home Assistant already has a preferred model.",
           "morning_time": "The report waits for last night’s sync, for up to two hours.",
           "notify_entity": "The text may show on the phone’s lock screen.",
           "categories": "Untick what the AI must not receive. Weight is unticked by default.",
@@ -132,6 +132,9 @@
     },
     "empty_answer": {
       "message": "The AI returned no text."
+    },
+    "no_model": {
+      "message": "Choose an AI model first: Settings, Devices & services, Hygie, Configure."
     }
   }
 }
