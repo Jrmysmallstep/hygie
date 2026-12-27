@@ -1,6 +1,6 @@
-/* Carte Hygie 0.5.1 */
+/* Carte Hygie 0.5.2 */
 (() => {
-  const VERSION = '0.5.1';
+  const VERSION = '0.5.2';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['activite','Activité'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -31,12 +31,12 @@
   ha-card{display:block;container:card/inline-size;overflow:hidden;border-radius:var(--ha-card-border-radius,14px);background:color-mix(in srgb,var(--primary-background-color,#fff) 72%,transparent);backdrop-filter:blur(12px) saturate(1.15);-webkit-backdrop-filter:blur(12px) saturate(1.15)}
   ha-card.theme{background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:none;-webkit-backdrop-filter:none}
   section{container-type:inline-size;border-top:1px solid var(--line);min-width:0;break-inside:avoid}
-  section>.in{padding:18px 22px;display:grid;gap:14px;min-width:0}
+  section>.in{padding:13px 20px;display:grid;gap:10px;min-width:0}
   ha-card>section:first-child{border-top:0}
   .ins{display:flex;gap:8px;margin:-4px 0 0;font-size:14px;line-height:1.45;color:var(--fg2)}.ins ha-icon{--mdc-icon-size:16px;flex:none;margin-top:2px}
-  .h{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:750;letter-spacing:-.1px}
+  .h{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:750;letter-spacing:-.1px}
   .h ha-icon{--mdc-icon-size:20px;color:var(--fg2)}
-  .h .ic{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--c) 34%,transparent)}.h .ic ha-icon{color:var(--fg)}
+  .h .ic{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:color-mix(in srgb,var(--c) 34%,transparent)}.h .ic ha-icon{color:var(--fg)}
   .rings{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
   .ring{position:relative;cursor:pointer;display:grid;justify-items:center;gap:6px;font-size:13px;color:var(--fg2)}
   .ring svg{width:var(--w);height:var(--w);display:block}.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
@@ -44,8 +44,8 @@
   .ring .c{position:absolute;top:0;left:0;right:0;height:var(--w);display:grid;place-content:center;justify-items:center;color:var(--fg);font-weight:780;font-variant-numeric:tabular-nums;font-size:calc(var(--w) * .27);line-height:1}
   .ring .c small{font-size:12px;font-weight:500;color:var(--fg2);margin-top:5px}
   .h .r{margin-left:auto;font-size:13px;font-weight:600}
-  .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 38px;align-items:center;padding:4px 0}
-  .say{display:grid;gap:18px;min-width:0}
+  .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 32px;align-items:center;padding:0}
+  .say{display:grid;gap:12px;min-width:0}
   .big{cursor:pointer;display:grid;gap:9px}.big .n{font-size:66px;line-height:1;font-weight:780;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
   .big .n small{font-size:20px;font-weight:450;letter-spacing:0;color:var(--fg2)}
   .t{font-size:13px;color:var(--fg2)}
@@ -57,14 +57,14 @@
   .tags{display:flex;flex-wrap:wrap;gap:8px}
   .tag{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 12px;font-size:13px;background:color-mix(in srgb,var(--c) 24%,transparent);cursor:pointer}
   .tag b{font-weight:750}
-  .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 18px}
-  .m{cursor:pointer;min-width:0;display:grid;gap:3px;align-content:start}
-  .m .v{font-size:23px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums}
+  .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px 16px}
+  .m{cursor:pointer;min-width:0;display:grid;gap:1px;align-content:start}
+  .m .v{font-size:20px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums}
   .m .v small{font-size:13px;font-weight:500;color:var(--fg2)}
-  .m .v.txt{font-size:18px;line-height:1.5}
+  .m .v.txt{font-size:16px;line-height:1.5}
   .m .bar{height:5px;margin-top:4px}
   .tl{position:relative;margin-top:2px}
-  .tl .curve{height:64px;width:100%;display:block;margin-bottom:4px;overflow:visible}
+  .tl .curve{height:50px;width:100%;display:block;margin-bottom:4px;overflow:visible}
   .tl .chips{position:relative;height:36px}
   .tl .chip{position:absolute;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:9px;background:color-mix(in srgb,var(--c) 30%,transparent);font-size:12px;font-weight:700;white-space:nowrap}
   .tl .chip::after{content:"";position:absolute;left:50%;top:100%;height:8px;width:2px;background:var(--c)}
@@ -74,25 +74,25 @@
   .tl .track i ha-icon{--mdc-icon-size:15px}
   .tl .now{position:absolute;right:-5px;top:50%;width:14px;height:14px;margin-top:-10px;border-radius:50%;background:var(--fg);border:3px solid var(--primary-background-color,#fff)}
   .tl .hours{position:relative;height:18px;margin-top:6px;font-size:12px;color:var(--fg2)}.tl .hours span{position:absolute;transform:translateX(-50%)}.tl .hours span.end{transform:none;right:0;font-weight:700;color:var(--fg)}
-.us{display:grid;gap:13px}.us>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:14px}.us .st{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--fg2)}.us .st ha-icon{--mdc-icon-size:16px}.us .off .st{color:var(--fg);font-weight:700}
-  .us .rg{grid-column:1/-1;position:relative;height:8px;border-radius:8px;background:color-mix(in srgb,var(--fg) 9%,transparent)}.us .rg i{position:absolute;top:0;bottom:0;border-radius:8px;background:color-mix(in srgb,var(--calm) 75%,transparent)}.us .rg em{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;box-sizing:border-box;border-radius:50%;background:var(--fg);border:3px solid var(--primary-background-color,#fff)}
-  .nights{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.nights>div{display:grid;grid-template-rows:15px 96px 15px 18px;justify-items:center;font-size:11px;color:var(--fg2);font-variant-numeric:tabular-nums}.nights .z{position:relative;width:min(100%,46px)}.nights .z i{position:absolute;left:0;right:0;border-radius:7px;background:color-mix(in srgb,var(--wind) 62%,transparent)}.nights .on{color:var(--fg);font-weight:700}.nights .on .z i{background:var(--wind)}.nights em{font-style:normal}
-  .room{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.room>div{border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--c) 26%,transparent);display:grid;gap:3px;font-size:13px}.room b{font-size:19px;font-weight:750}
-  .gr{display:grid;gap:7px;min-width:0}.gr .cap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--fg2)}.gr .cap b{color:var(--fg);font-weight:700}
-  .bars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:104px}
+.us{display:grid;gap:7px}.us>div{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 92px;gap:12px;align-items:center;font-size:13px}.us .st{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--fg2)}.us .st ha-icon{--mdc-icon-size:16px}.us .off .st{color:var(--fg);font-weight:700}
+  .us .rg{position:relative;height:8px;border-radius:8px;background:color-mix(in srgb,var(--fg) 9%,transparent)}.us .rg i{position:absolute;top:0;bottom:0;border-radius:8px;background:color-mix(in srgb,var(--calm) 75%,transparent)}.us .rg em{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;box-sizing:border-box;border-radius:50%;background:var(--fg);border:3px solid var(--primary-background-color,#fff)}
+  .nights{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.nights>div{display:grid;grid-template-rows:15px 72px 15px 16px;justify-items:center;font-size:11px;color:var(--fg2);font-variant-numeric:tabular-nums}.nights .z{position:relative;width:min(100%,46px)}.nights .z i{position:absolute;left:0;right:0;display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--fg);border-radius:7px;background:color-mix(in srgb,var(--wind) 62%,transparent)}.nights .on{color:var(--fg);font-weight:700}.nights .on .z i{background:var(--wind);color:#1b2536}.nights em{font-style:normal}
+  .room{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.room th{font-weight:400;font-size:12px;color:var(--fg2)}.room td,.room th{padding:3px 0;text-align:right}.room :is(td,th):first-child{text-align:left}.room td:first-child::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}.room td b{font-weight:750}
+  .gr{display:grid;gap:5px;min-width:0}.gr .cap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--fg2)}.gr .cap b{color:var(--fg);font-weight:700}
+  .bars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:84px}
   .bars div{display:grid;grid-template-rows:16px minmax(0,1fr) 18px;justify-items:center;font-size:11px;color:var(--fg2)}
   .bars div i{align-self:end;width:min(100%,46px);height:var(--h);min-height:3px;border-radius:6px 6px 3px 3px;background:color-mix(in srgb,var(--c) 62%,transparent)}
   .bars div.on i{background:var(--c)}.bars div.on{color:var(--fg);font-weight:700}
   .bars div span{font-variant-numeric:tabular-nums;white-space:nowrap}.bars div em{font-style:normal;align-self:end}
   .bars u{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--fg) 38%,transparent);bottom:calc(18px + (100% - 34px) * var(--g));pointer-events:none}
-  .line svg{width:100%;height:58px;display:block;overflow:visible;touch-action:pan-y}
+  .line svg{width:100%;height:40px;display:block;overflow:visible;touch-action:pan-y}
   .s{font-size:12px;color:var(--fg2)}
   .leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--fg2)}.leg b{color:var(--fg);font-weight:700}
   .leg span.nb::before{display:none}.leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}
   .row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
   .row ha-icon{--mdc-icon-size:21px;color:var(--fg2)}.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
   .row .e{text-align:right;font-variant-numeric:tabular-nums}
-  .rap{margin:0;font-size:15px;line-height:1.6;max-width:72ch;white-space:pre-line}
+  .rap{margin:0;font-size:14px;line-height:1.5;max-width:72ch;white-space:pre-line}
   svg.sp{width:100%;height:62px;display:block;overflow:visible}
   .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:center}
   .body .g{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -100,7 +100,7 @@
   [data-e]:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px;border-radius:6px}
   @container card (min-width:900px){.cols{columns:2;column-gap:0;column-rule:1px solid var(--line);border-top:1px solid var(--line)}.cols section{border-top:0}.rap{columns:auto;max-width:90ch}}
   @container card (min-width:1400px){.cols{columns:3}}
-  @container(max-width:560px){section>.in{padding:16px}.hero{grid-template-columns:1fr;gap:18px}.hero>.ring{justify-self:center}.say{text-align:center}.rings,.tags{justify-content:center}.g{grid-template-columns:repeat(2,minmax(0,1fr))}.body{grid-template-columns:1fr;gap:16px}.phrase{font-size:19px}.wd{display:none!important}}`;
+  @container(max-width:560px){section>.in{padding:13px 14px}.us>div{grid-template-columns:minmax(0,164px) minmax(0,1fr) 88px;gap:8px}.hero{grid-template-columns:1fr;gap:14px}.hero>.ring{justify-self:center}.say{text-align:center}.rings,.tags{justify-content:center}.g{grid-template-columns:repeat(2,minmax(0,1fr))}.body{grid-template-columns:1fr;gap:16px}.phrase{font-size:19px}.wd{display:none!important}}`;
 
   class HygieCard extends HTMLElement {
     constructor() { super(); this.attachShadow({mode:'open'}); this._hist = {}; this._sig = '';
@@ -161,7 +161,7 @@
       const d = this._days.filter(x => x[k] != null); if (d.length < 4) return '';
       const v = d.map(x => x[k]), lo = Math.min(...v), hi = Math.max(...v), t = d.map(x => +new Date(x.d + 'T12:00')), x = i => (t[i] - t[0]) / (t.at(-1) - t[0]) * 300, y = z => 50 - (z - lo) / (hi - lo || 1) * 42;
       const pts = v.map((z, i) => `${x(i).toFixed(1)},${y(z).toFixed(1)}`), day = s => new Date(s + 'T12:00').toLocaleDateString('fr-FR', {day:'numeric', month:'short'});
-      return `<div class="gr line" style="--c:var(--${color})"><div class="cap"><span>${label}, ${d.length > 21 ? '4 semaines' : `${d.length} jours`}</span><span data-cap="entre ${fmt(lo)} et ${fmt(hi)} ${unit}">entre <b>${fmt(lo)}</b> et <b>${fmt(hi)}</b> ${unit}</span></div><svg viewBox="0 0 300 58" preserveAspectRatio="none" role="img" aria-label="${label} : de ${fmt(v[0])} à ${fmt(v.at(-1))} ${unit}, entre ${fmt(lo)} et ${fmt(hi)}" data-line="${esc(JSON.stringify(d.map((z, i) => [Math.round(x(i)), `${day(z.d)} : ${fmt(z[k])} ${unit}`])))}"><polygon points="0,58 ${pts.join(' ')} 300,58" fill="var(--c)" opacity=".2"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><div class="cap"><span>${day(d[0].d)}</span><span>${day(d.at(-1).d)}</span></div></div>`;
+      return `<div class="gr line" style="--c:var(--${color})"><div class="cap"><span>${label}, ${d.length > 21 ? '4 semaines' : `${d.length} jours`}</span><span data-cap="entre ${fmt(lo)} et ${fmt(hi)} ${unit}">entre <b>${fmt(lo)}</b> et <b>${fmt(hi)}</b> ${unit}</span></div><svg viewBox="0 0 300 58" preserveAspectRatio="none" role="img" aria-label="${label} : de ${fmt(v[0])} à ${fmt(v.at(-1))} ${unit}, entre ${fmt(lo)} et ${fmt(hi)}" data-line="${esc(JSON.stringify(d.map((z, i) => [Math.round(x(i)), `${day(z.d)} : ${fmt(z[k])} ${unit}`])))}"><polygon points="0,58 ${pts.join(' ')} 300,58" fill="var(--c)" opacity=".2"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div>`;
     }
     _weeks(goal) {
       const w = {}; for (const x of this._days) if (x.intensity != null) { const d = new Date(x.d + 'T12:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); const k = this._iso(d); w[k] = (w[k] || 0) + x.intensity; }
@@ -175,26 +175,26 @@
     _normale() {
       const u = this._attr('usual') || {}, show = (k, v) => k === 'sleep' ? hm(v) : `${fmt(v)}${USUAL[k][1] ? ` ${USUAL[k][1]}` : ''}`;
       const rows = Object.keys(USUAL).filter(k => u[k]).map(k => { const x = u[k], w = (x.high - x.low) || 1, a = x.low - w * .7, z = x.high + w * .7, pc = v => clamp((v - a) / (z - a) * 100, 2, 98), off = x.status !== 'usual';
-        return `<div${off ? ' class="off"' : ''}><span>${USUAL[k][0]} <b>${show(k, x.value)}</b></span><span class="st">${icon(x.status === 'high' ? 'arrow-up' : x.status === 'low' ? 'arrow-down' : 'check')}${x.status === 'high' ? 'au-dessus' : x.status === 'low' ? 'en dessous' : 'habituel'}</span><span class="rg" title="Plage habituelle : ${show(k, x.low)} à ${show(k, x.high)}"><i style="left:${pc(x.low)}%;right:${100 - pc(x.high)}%"></i><em style="left:${pc(x.value)}%"></em></span></div>`; });
+        return `<div${off ? ' class="off"' : ''}><span>${USUAL[k][0]} <b>${show(k, x.value)}</b></span><span class="rg" title="Plage habituelle : ${show(k, x.low)} à ${show(k, x.high)}"><i style="left:${pc(x.low)}%;right:${100 - pc(x.high)}%"></i><em style="left:${pc(x.value)}%"></em></span><span class="st">${icon(x.status === 'high' ? 'arrow-up' : x.status === 'low' ? 'arrow-down' : 'check')}${x.status === 'high' ? 'au-dessus' : x.status === 'low' ? 'en dessous' : 'habituel'}</span></div>`; });
       const n = Object.values(u).filter(x => x.status !== 'usual').length;
       return this._sec('tune-variant', 'Ma normale', rows.length ? `<div class="us">${rows.join('')}</div><span class="s">Comparé à tes 4 dernières semaines. Un écart isolé est courant. Ce n’est pas un diagnostic.</span>` : '', n ? `${n} écart${n > 1 ? 's' : ''}` : 'tout est habituel');
     }
     _nights() {
       const by = Object.fromEntries(this._days.map(x => [x.d, x])), rg = this._attr('regularity') || {}, clock = t => { const d = new Date(t); return (d.getHours() * 60 + d.getMinutes() + 720) % 1440; }, txt = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}).replace(':', 'h');
-      const l = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 6 + i); const x = by[this._iso(d)] || {}; return {d, bed:x.bed, wake:x.wake, a:x.bed ? clock(x.bed) : null, z:x.wake ? clock(x.wake) : null}; }), ok = l.filter(x => x.a != null && x.z > x.a);
-      if (ok.length < 4) return ''; const lo = Math.min(...ok.map(x => x.a)), hi = Math.max(...ok.map(x => x.z)), pc = v => (v - lo) / (hi - lo) * 100;
-      return `<div class="gr"><div class="cap"><span>Régularité, 7 dernières nuits</span>${rg.bed ? `<span>coucher <b>${rg.bed.replace(':', 'h')}</b> ± ${hm(rg.bed_varies_by)}, lever <b>${rg.wake.replace(':', 'h')}</b> ± ${hm(rg.wake_varies_by)}</span>` : ''}</div><div class="nights">${l.map((x, i) => { const has = x.a != null && x.z > x.a; return `<div${i === 6 ? ' class="on"' : ''}><span>${has ? txt(x.bed) : ''}</span><span class="z">${has ? `<i style="top:${pc(x.a)}%;bottom:${100 - pc(x.z)}%"></i>` : ''}</span><span>${has ? txt(x.wake) : ''}</span><em>${x.d.toLocaleDateString('fr-FR', {weekday:'short'}).replace('.', '')}</em></div>`; }).join('')}</div></div>`;
+      const l = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 6 + i); const x = by[this._iso(d)] || {}; return {d, sleep:x.sleep, bed:x.bed, wake:x.wake, a:x.bed ? clock(x.bed) : null, z:x.wake ? clock(x.wake) : null}; }), ok = l.filter(x => x.a != null && x.z > x.a);
+      if (ok.length < 4) return ''; const lo = Math.min(...ok.map(x => x.a)), hi = Math.max(...ok.map(x => x.z)), pc = v => (v - lo) / (hi - lo) * 100, short = v => `${Math.floor(Math.round(v) / 60)}h${String(Math.round(v) % 60).padStart(2, '0')}`, sl = l.map(x => x.sleep).filter(x => x != null);
+      return `<div class="gr"><div class="cap"><span>7 dernières nuits${sl.length ? `, moyenne <b>${short(sl.reduce((a, b) => a + b, 0) / sl.length)}</b>` : ''}</span>${rg.bed ? `<span>coucher <b>${rg.bed.replace(':', 'h')}</b> ± ${hm(rg.bed_varies_by)}, lever <b>${rg.wake.replace(':', 'h')}</b> ± ${hm(rg.wake_varies_by)}</span>` : ''}</div><div class="nights">${l.map((x, i) => { const has = x.a != null && x.z > x.a; return `<div${i === 6 ? ' class="on"' : ''}><span>${has ? txt(x.bed) : ''}</span><span class="z">${has ? `<i style="top:${pc(x.a)}%;bottom:${100 - pc(x.z)}%">${x.sleep != null ? short(x.sleep) : ''}</i>` : ''}</span><span>${has ? txt(x.wake) : ''}</span><em>${x.d.toLocaleDateString('fr-FR', {weekday:'short'}).replace('.', '')}</em></div>`; }).join('')}</div></div>`;
     }
     _room() {
       const all = this._attr('bedroom'); if (!all || this._c.show_graphs === false) return '';
-      const K = {temperature:['room', 1, '°C', 'Nuits fraîches', 'Nuits chaudes', 'fraîches', 'chaudes', 'cold', 'heat', 'La température'], humidity:['humid', 0, '%', 'Nuits sèches', 'Nuits humides', 'sèches', 'humides', 'level1', 'cold', 'L’humidité']};
+      const K = {temperature:['room', 1, '°C', 'Nuits fraîches', 'Nuits chaudes', 'fraîches', 'chaudes', 'cold', 'heat', 'La température'], humidity:['humid', 0, '%', 'Nuits sèches', 'Nuits humides', 'sèches', 'humides', 'level1', 'wind', 'L’humidité']};
       const last = f => [...this._days].reverse().find(x => x[f] != null)?.[f], now = Object.keys(K).filter(n => all[n] && last(K[n][0]) != null).map(n => `<b>${fmt(last(K[n][0]), K[n][1])} ${K[n][2]}</b>`).join(', ');
-      const block = n => { const b = all[n], [, dec, unit, L, H, l, h, cl, ch, name] = K[n]; if (!b) return '';
-        if (!b.low) return `<span class="s">${b.nights >= 14 ? `${name} de la chambre varie trop peu pour comparer les nuits.` : `${name} : ${fmt(b.nights)} nuit${b.nights > 1 ? 's' : ''} sur 14 pour commencer à comparer.`}</span>`;
-        const box = (x, t, c) => `<div style="--c:var(--${c})"><span>${t}, ${fmt(x.average, dec)} ${unit} en moyenne</span>${x.sleep != null ? `<b>${hm(x.sleep)}</b>` : ''}${x.gain != null ? `<span>Body Battery +${fmt(x.gain)}</span>` : ''}</div>`, k = b.clear || [];
-        const say = k.length ? `${k.map(q => `${q === 'sleep' ? 'Tu dors plus longtemps' : 'Tu récupères mieux'} les nuits ${b.low[q] > b.high[q] ? l : h}`).join('. ')}. D’autres causes sont possibles.` : 'Pas de différence nette pour le moment.';
-        return `<div class="room">${box(b.low, L, cl)}${box(b.high, H, ch)}</div><span class="s">${say} Sur ${fmt(b.nights)} nuits.</span>`; };
-      return `<div class="gr"><div class="cap"><span>Chambre et sommeil</span>${now ? `<span>dernière nuit mesurée ${now}</span>` : ''}</div>${block('temperature')}${block('humidity')}</div>`;
+      const names = Object.keys(K).filter(n => all[n]), row = (x, t, c, [, dec, unit]) => `<tr style="--c:var(--${c})"><td>${t}</td><td>${fmt(x.average, dec)} ${unit}</td><td>${x.sleep != null ? `<b>${hm(x.sleep)}</b>` : ''}</td><td>${x.gain != null ? `<b>${x.gain > 0 ? '+' : ''}${fmt(x.gain)}</b>` : ''}</td></tr>`;
+      const rows = names.filter(n => all[n].low).map(n => row(all[n].low, K[n][3], K[n][7], K[n]) + row(all[n].high, K[n][4], K[n][8], K[n])).join('');
+      const clear = names.flatMap(n => (all[n].clear || []).map(q => `${q === 'sleep' ? 'Tu dors plus longtemps' : 'Tu récupères mieux'} les nuits ${all[n].low[q] > all[n].high[q] ? K[n][5] : K[n][6]}.`));
+      const wait = names.filter(n => !all[n].low).map(n => { const b = all[n]; return b.nights >= 14 ? `${K[n][9]} de la chambre varie trop peu pour comparer les nuits.` : `${K[n][9]} : ${fmt(b.nights)} nuit${b.nights > 1 ? 's' : ''} sur 14 pour commencer à comparer.`; });
+      const say = [...(rows ? clear.length ? [...clear, 'D’autres causes sont possibles.'] : ['Pas de différence nette pour le moment.'] : []), ...wait].join(' ');
+      return `<div class="gr"><div class="cap"><span>Chambre et sommeil</span>${now ? `<span>dernière nuit mesurée ${now}</span>` : ''}</div>${rows ? `<table class="room"><thead><tr><th></th><th>Moyenne</th><th>Sommeil</th><th>Body Battery</th></tr></thead><tbody>${rows}</tbody></table>` : ''}<span class="s">${say}</span></div>`;
     }
     _journee() {
       if (this._c.show_graphs === false) return '';
@@ -240,7 +240,7 @@
     _sommeil() { const clock = k => { const d = new Date(this._s(k)?.state); return isNaN(d) ? '' : d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); }, sc = this._n('sleep_score'), q = SLEEPQ[String(this._s('sleep_score')?.attributes.qualifier || '').toLowerCase()], du = this._min(this._pick('sleep_duration','sleeping_time')), ne = this._min('sleep_need');
       const w = this._stack([['Profond',this._min('deep_sleep'),'var(--wind)'],['Léger',this._min('light_sleep'),'var(--cold)'],['Paradoxal',this._min('rem_sleep'),'var(--calm)'],['Éveillé',this._min('awake_sleep'),'var(--level2)']]);
       const g = this._m('sleep_score','Score',fmt(sc),'/ 100',q ? q[0] : '') + this._m(this._pick('sleep_duration','sleeping_time'),'Durée',hm(du),'',[clock('bedtime') && clock('wake_time') && `${clock('bedtime')} à ${clock('wake_time')}`, ne && `besoin ${hm(ne)}`].filter(Boolean).join(', ')) + this._m('avg_sleep_heart_rate','Pouls moyen',fmt(this._n('avg_sleep_heart_rate')),'bpm') + this._m('sleep_body_battery_change','Body Battery',this._n('sleep_body_battery_change') == null ? null : (this._n('sleep_body_battery_change') > 0 ? '+' : '') + fmt(this._n('sleep_body_battery_change')),'','gagné cette nuit');
-      return this._sec('weather-night','Sommeil',(g ? `<div class="g">${g}</div>` : '') + w+this._bars('sleep','Sommeil',v => `${Math.floor(Math.round(v)/60)}h${String(Math.round(v)%60).padStart(2,'0')}`,'wind',ne)+this._nights()+this._line('sleep_score','Score de sommeil','sur 100','wind')+this._room(),'','sleep'); }
+      return this._sec('weather-night','Sommeil',(g ? `<div class="g">${g}</div>` : '') + w+(this._nights()||this._bars('sleep','Sommeil',v => `${Math.floor(Math.round(v)/60)}h${String(Math.round(v)%60).padStart(2,'0')}`,'wind',ne))+this._line('sleep_score','Score de sommeil','sur 100','wind')+this._room(),'','sleep'); }
     _stress() { const q = STRESS[this._s('stress_qualifier')?.state], a = this._n('avg_stress_level');
       return this._sec('head-heart-outline','Stress',this._stack([['Repos',this._min('rest_stress_duration'),'var(--cold)'],['Faible',this._min('low_stress_duration'),'var(--level1)'],['Moyen',this._min('medium_stress_duration'),'var(--level2)'],['Élevé',this._min('high_stress_duration'),'var(--level3)']])+this._line('stress','Stress moyen','sur 100','level2'),[a != null && `moyenne ${fmt(a)}`,q?.[0]].filter(Boolean).join(', '),'stress'); }
     _entrainement() { const ld = this._hass.states[this._form]?.attributes.training_load || {}, t = TRAIN[this._s('training_status')?.state], h = HRV[this._s('hrv_status')?.state], n = this._n('hrv_last_night_avg'), w = this._n('hrv_weekly_avg'), b = this._s('hrv_baseline')?.attributes || {}, vk = this._pick('vo2_max','vo2_max_cycling'), fa = this._n('fitness_age'), ca = this._n('chronological_age');
