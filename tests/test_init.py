@@ -493,3 +493,33 @@ async def test_silent_ai_does_not_block_the_next_report(hass, person):
             assert error.value.translation_key == "ai_timeout"
     assert writing == [True, True]
     assert hass.states.get("sensor.hygie_alex_ai_report").attributes["writing"] is False
+
+
+async def test_skin_and_nap_are_kept(hass, person, ai, freezer):
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2026-05-12 14:00:00+00:00")
+    registry, garmin = er.async_get(hass), hass.config_entries.async_entries("garmin_connect")[0]
+    for key, value, unit in (("wake_time", "2026-05-12T05:01:00+00:00", None), ("nap_time", 35, "min"),
+                             ("skin_temp_change", 0.9, "°F")):
+        reg = registry.async_get_or_create("sensor", "garmin_connect", key, config_entry=garmin,
+            device_id=person["garmin_connect"], translation_key=key)
+        hass.states.async_set(reg.entity_id, value, {"unit_of_measurement": unit})
+    entry = await setup(hass, person, reports=[], categories=["sleep", "bedroom"])
+    today = entry.runtime_data.data.history[-1]
+    assert (today["nap"], today["skin"]) == (35, 0.5)
+    entry.runtime_data.set_ai_enabled(True)
+    await entry.runtime_data.async_generate_now()
+    assert "nap_time" in ai[0]["instructions"] and '"skin' not in ai[0]["instructions"]
+
+
+def test_naps_and_skin_in_the_past():
+    from custom_components.hygie.history import bedroom, parse_day
+
+    nap = {"eventType": "NAP", "eventStartTimeGmt": "2026-05-11T12:00:00.0", "durationInMilliseconds": 1800000}
+    assert parse_day({"raw": {"bodyBatteryActivityEventList": [nap, nap]}})["nap"] == 60
+    today, days = nights(28, lambda b: 17 + b % 4)
+    for day in days.values():
+        day["skin"] = 0.4 if day["room"] >= 19 else -0.2
+    found = bedroom(days, today)
+    assert (found["low"]["skin"], found["high"]["skin"]) == (-0.2, 0.4)
+    assert "skin" not in bedroom(days, today, compared=("sleep", "gain"))["low"]

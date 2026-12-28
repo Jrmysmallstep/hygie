@@ -8,7 +8,7 @@ from statistics import mean, stdev
 from typing import Any
 
 HISTORY_DAYS = 28
-DAY_VERSION = 2  # raise it to read the past days again when parse_day keeps more
+DAY_VERSION = 3  # raise it to read the past days again when parse_day keeps more
 EVENT_TYPES = {
     "SLEEP": "sleep", "NAP": "nap", "ACTIVITY": "activity", "RECOVERY": "recovery", "STRESS": "stress",
 }
@@ -62,6 +62,7 @@ def parse_day(answer: Any) -> dict[str, Any]:
         "spo2": _number(raw.get("averageSpo2")),
         "resp": _number(raw.get("avgWakingRespirationValue")),
         "sleep": sum(e["minutes"] for e in events if e["type"] == "sleep") or None,
+        "nap": sum(e["minutes"] for e in events if e["type"] == "nap") or None,
     }
     if night := max((e for e in events if e["type"] == "sleep"), key=lambda e: e["minutes"], default=None):
         day["bed"] = night["start"]
@@ -104,8 +105,8 @@ def public_history(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]
     ]
 
 
-def has_night(day: Mapping[str, Any]) -> bool:
-    return any(event["type"] == "sleep" for event in day.get("events", []))
+def has_event(day: Mapping[str, Any], kind: str) -> bool:
+    return any(event["type"] == kind for event in day.get("events", []))
 
 
 def recent_events(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
@@ -116,7 +117,7 @@ def recent_events(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
         for event in day.get("events", []):
             seen[event["start"]] = event
         # The night is known from the sleep sensors before Garmin lists it as an event.
-        if day.get("bed") and day.get("wake") and not has_night(day):
+        if day.get("bed") and day.get("wake") and not has_event(day, "sleep"):
             minutes = round(
                 (datetime.fromisoformat(day["wake"]) - datetime.fromisoformat(day["bed"])).total_seconds() / 60
             )
@@ -228,7 +229,10 @@ def night_averages(
     return found
 
 
-def bedroom(days: Mapping[str, Any], today: date, name: str = "temperature") -> dict[str, Any]:
+def bedroom(
+    days: Mapping[str, Any], today: date, name: str = "temperature",
+    compared: tuple[str, ...] = ("sleep", "gain", "skin"),
+) -> dict[str, Any]:
     """Compare the lower half of the nights with the higher half. No cause implied."""
     field, spread = BEDROOM[name]
     first = (today - timedelta(days=2 * HISTORY_DAYS)).isoformat()
@@ -250,11 +254,12 @@ def bedroom(days: Mapping[str, Any], today: date, name: str = "temperature") -> 
     alike = result["high"]["average"] - result["low"]["average"] < spread
     if alike:
         result["alike"] = True
-    for key in ("sleep", "gain"):
+    for key in compared:
         low, high = ([d[key] for d in g if d.get(key) is not None] for g in groups.values())
         if min(len(low), len(high)) < 6:
             continue
-        result["low"][key], result["high"][key] = round(mean(low)), round(mean(high))
+        digits = 1 if key == "skin" else None
+        result["low"][key], result["high"][key] = round(mean(low), digits), round(mean(high), digits)
         error = (stdev(low) ** 2 / len(low) + stdev(high) ** 2 / len(high)) ** 0.5
         # Two standard errors: below that, the gap is likely noise.
         if not alike and error and abs(mean(low) - mean(high)) >= 2 * error:

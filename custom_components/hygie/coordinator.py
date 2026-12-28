@@ -25,7 +25,7 @@ from .const import (
 )
 from .history import (
     BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, missing_days, night_averages,
-    has_night, parse_day, public_history, recent_events, regularity, trends,
+    has_event, parse_day, public_history, recent_events, regularity, trends,
 )
 from .report import build_data, build_instructions, build_structure, parse_answer
 from .sources import GARMIN, WITHINGS, find_sources
@@ -199,9 +199,10 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         }
         return {name: entity_id for name, entity_id in chosen.items() if entity_id}
 
-    def _bedroom(self) -> dict[str, Any] | None:
+    def _bedroom(self, *compared: str) -> dict[str, Any] | None:
         today = dt_util.now().date()
-        return {name: bedroom(self._days, today, name) for name in self._bedroom_sensors} or None
+        compared = compared or ("sleep", "gain", "skin")
+        return {name: bedroom(self._days, today, name, compared) for name in self._bedroom_sensors} or None
 
     async def _async_read_bedroom(self, force: bool = False) -> None:
         """Optional: bedroom readings of each night, from Home Assistant's own statistics."""
@@ -261,7 +262,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         }
         day = self._days.setdefault(now.date().isoformat(), {})
         slept = dt_util.parse_datetime(str(self._values.get("bedtime", "")))
-        if slept and timedelta(0) < woke - slept < timedelta(hours=20) and not has_night(day):
+        if slept and timedelta(0) < woke - slept < timedelta(hours=20) and not has_event(day, "sleep"):
             found |= {
                 "bed": dt_util.as_utc(slept).isoformat(), "wake": dt_util.as_utc(woke).isoformat(),
                 "sleep": round((woke - slept).total_seconds() / 60),
@@ -270,6 +271,15 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                 found["gain"] = round(gain)
             if day.get("wake") != found["wake"]:
                 day.pop("read", None)  # the watch has just synced: read today's summary again now
+        # Garmin gives the skin temperature for last night only: keep each one.
+        if isinstance(skin := self._values.get("skin_temp_change"), int | float):
+            fahrenheit = self._units.get("skin_temp_change") == "°F"
+            found["skin"] = round(skin / 1.8 if fahrenheit else skin, 1)
+        nap = self._values.get("nap_time")
+        if isinstance(nap, int | float) and nap > 0 and not has_event(day, "nap"):
+            found["nap"] = round(nap)
+            if day.get("nap") != found["nap"]:
+                day.pop("read", None)
         if any(day.get(key) != value for key, value in found.items()):
             day.update(found)
             self._save()
@@ -470,7 +480,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             },
             "sleep_regularity_minutes": "sleep" in allowed
             and regularity(self._days, now.date(), dt_util.get_default_time_zone()),
-            "bedroom_and_sleep": "bedroom" in allowed and self._bedroom(),
+            "bedroom_and_sleep": "bedroom" in allowed and self._bedroom("sleep", "gain"),
         }
         payload |= {key: value for key, value in extras.items() if value}
         insights = options.get(CONF_INSIGHTS, True)

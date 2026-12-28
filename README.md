@@ -9,7 +9,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **0.5.6**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **0.6.0**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -22,7 +22,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 | **Corps** | Poids, masse grasse et musculaire, évolution sur 30 jours |
 | **Activité** | Pas, distance, étages, calories, minutes intensives par semaine |
 | **Cœur et oxygène** | Pouls, oxymètre, respiration, tension, âge vasculaire |
-| **Sommeil** | Score, durée, phases, stress au fil de la nuit, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
+| **Sommeil** | Score, durée, phases, stress au fil de la nuit, siestes, température de la peau, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
 | **Stress** | Répartition du jour et tendance sur 4 semaines |
 | **Entraînement** | Statut, VFC, VO₂ max, âge physique, charge et équilibre de charge |
 | **Dernières séances** | Durée, distance et pouls moyen |
@@ -109,7 +109,7 @@ Hygie calcule votre plage habituelle sur les quatre dernières semaines (moyenne
 
 ## La chambre (facultatif)
 
-Dans **Hygie > Configurer**, choisissez un capteur de température, un capteur d'humidité, ou les deux. Hygie compare alors vos nuits les plus fraîches aux plus chaudes, et les plus sèches aux plus humides : durée de sommeil et gain de Body Battery.
+Dans **Hygie > Configurer**, choisissez un capteur de température, un capteur d'humidité, ou les deux. Hygie compare alors vos nuits les plus fraîches aux plus chaudes, et les plus sèches aux plus humides : durée de sommeil, gain de Body Battery et température de la peau. Garmin ne donne cette dernière que pour la nuit passée : la comparaison se construit donc au fil des nuits, et n'est jamais envoyée à l'IA.
 
 - Les nuits passées sont reprises des statistiques de Home Assistant, si les capteurs en ont.
 - Il faut 14 nuits, et au moins 1 °C ou 5 points d'humidité d'écart. Si la plupart de vos nuits se ressemblent, elle le dit. Elle ne parle de différence que si elle dépasse le bruit habituel des mesures.

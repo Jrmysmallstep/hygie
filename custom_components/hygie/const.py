@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "hygie"
-VERSION = "0.5.6"
+VERSION = "0.6.0"
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONF_GARMIN_DEVICE = "garmin_device"
@@ -29,7 +29,7 @@ DEFAULT_MORNING_TIME = "08:00:00"
 CATEGORIES: dict[str, tuple[str, ...]] = {
     "sleep": (
         "sleep_score", "sleep_duration", "sleep_need", "deep_sleep", "light_sleep",
-        "rem_sleep", "awake_sleep", "sleep_body_battery_change",
+        "rem_sleep", "awake_sleep", "sleep_body_battery_change", "nap_time",
     ),
     "recovery": (
         "training_readiness", "body_battery_most_recent", "body_battery_highest",
