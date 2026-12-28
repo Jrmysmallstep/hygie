@@ -25,7 +25,7 @@ from .const import (
 )
 from .history import (
     BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, missing_days, night_averages,
-    parse_day, public_history, recent_events, regularity, trends,
+    has_night, parse_day, public_history, recent_events, regularity, trends,
 )
 from .report import build_data, build_instructions, build_structure, parse_answer
 from .sources import GARMIN, WITHINGS, find_sources
@@ -248,7 +248,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
 
     @callback
     def _remember_today(self) -> None:
-        """Garmin's daily summary has no sleep score or HRV: keep them as they come."""
+        """Keep what Garmin's daily summary lacks (score, HRV) or lists late (the night)."""
         now = dt_util.now()
         woke = dt_util.parse_datetime(str(self._values.get("wake_time", "")))
         if woke is None or dt_util.as_local(woke).date() != now.date():
@@ -259,6 +259,16 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             if isinstance(value := self._values.get(key), int | float)
         }
         day = self._days.setdefault(now.date().isoformat(), {})
+        slept = dt_util.parse_datetime(str(self._values.get("bedtime", "")))
+        if slept and timedelta(0) < woke - slept < timedelta(hours=20) and not has_night(day):
+            found |= {
+                "bed": dt_util.as_utc(slept).isoformat(), "wake": dt_util.as_utc(woke).isoformat(),
+                "sleep": round((woke - slept).total_seconds() / 60),
+            }
+            if isinstance(gain := self._values.get("sleep_body_battery_change"), int | float):
+                found["gain"] = round(gain)
+            if day.get("wake") != found["wake"]:
+                day.pop("read", None)  # the watch has just synced: read today's summary again now
         if any(day.get(key) != value for key, value in found.items()):
             day.update(found)
             self._save()

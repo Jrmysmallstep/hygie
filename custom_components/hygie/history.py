@@ -104,12 +104,25 @@ def public_history(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]
     ]
 
 
+def has_night(day: Mapping[str, Any]) -> bool:
+    return any(event["type"] == "sleep" for event in day.get("events", []))
+
+
 def recent_events(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
     """Events of yesterday and today; a night can be listed on both days."""
     seen: dict[str, dict[str, Any]] = {}
     for back in (1, 0):
-        for event in days.get((today - timedelta(days=back)).isoformat(), {}).get("events", []):
+        day = days.get((today - timedelta(days=back)).isoformat(), {})
+        for event in day.get("events", []):
             seen[event["start"]] = event
+        # The night is known from the sleep sensors before Garmin lists it as an event.
+        if day.get("bed") and day.get("wake") and not has_night(day):
+            minutes = round(
+                (datetime.fromisoformat(day["wake"]) - datetime.fromisoformat(day["bed"])).total_seconds() / 60
+            )
+            seen[day["bed"]] = {"type": "sleep", "start": day["bed"], "minutes": minutes} | (
+                {"impact": day["gain"]} if day.get("gain") is not None else {}
+            )
     return [seen[key] for key in sorted(seen)]
 
 

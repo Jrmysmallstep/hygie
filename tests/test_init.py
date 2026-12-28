@@ -403,3 +403,44 @@ def test_humidity_comparison():
         day["sleep"] += 45 if day["humid"] < 50 else 0
     found = bedroom(days, today, "humidity")
     assert found["clear"] == ["sleep"] and found["low"]["average"] < found["high"]["average"]
+
+
+async def test_last_night_shows_before_garmin_lists_it(hass, person, freezer):
+    """The watch syncs in the morning: the timeline must not wait for the next summary."""
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2026-05-12 05:00:00+00:00")
+    asked = []
+
+    async def day_summary(call):
+        asked.append(day := call.data["date"])
+        return summary(day, bodyBatteryActivityEventList=[]) if day == "2026-05-12" else summary(day)
+
+    hass.services.async_register("garmin_connect", "get_day_summary", day_summary, supports_response=SupportsResponse.ONLY)
+    with patch("custom_components.hygie.coordinator.DAY_PAUSE", 0):
+        entry = await setup(hass, person, reports=[])
+        registry, garmin = er.async_get(hass), hass.config_entries.async_entries("garmin_connect")[0]
+        asked.clear()
+        freezer.move_to("2026-05-12 05:10:00+00:00")
+        for key, value in {"bedtime": "2026-05-11T22:44:00+00:00", "wake_time": "2026-05-12T05:01:00+00:00",
+                           "sleep_body_battery_change": 53}.items():
+            reg = registry.async_get_or_create("sensor", "garmin_connect", key, config_entry=garmin,
+                device_id=person["garmin_connect"], translation_key=key)
+            hass.states.async_set(reg.entity_id, value)
+        for _ in range(2):
+            await entry.runtime_data.async_refresh()
+            await hass.async_block_till_done(wait_background_tasks=True)
+    assert asked == ["2026-05-12"]  # read again once, not at each refresh
+    assert entry.runtime_data.data.events[-1] == {
+        "type": "sleep", "start": "2026-05-11T22:44:00+00:00", "minutes": 377, "impact": 53,
+    }
+    assert entry.runtime_data.data.history[-1]["sleep"] == 377
+
+
+def test_garmin_night_replaces_the_sensors():
+    from datetime import date
+
+    from custom_components.hygie.history import recent_events
+
+    night = {"type": "sleep", "start": "2026-05-11T22:40:00+00:00", "minutes": 380}
+    day = {"bed": "2026-05-11T22:44:00+00:00", "wake": "2026-05-12T05:01:00+00:00", "events": [night]}
+    assert recent_events({"2026-05-12": day}, date(2026, 5, 12)) == [night]
