@@ -6,6 +6,7 @@
 [![Tests](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml/badge.svg)](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5)](https://hacs.xyz/docs/faq/custom_repositories/)
 [![Licence](https://img.shields.io/github/license/Jrmysmallstep/hygie?label=licence)](LICENSE)
+[![Offrir un café](https://img.shields.io/badge/Offrir_un_caf%C3%A9-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jrmysmallstep)
 
 Hygie réunit les mesures de votre montre et de votre balance dans une seule carte, vous dit quel effort est raisonnable aujourd'hui et pourquoi, et peut faire rédiger un rapport par une IA si vous le souhaitez.
 
@@ -179,6 +180,10 @@ Pas encore. Chaque marque demande un petit adaptateur dans [`sources.py`](custom
 ## Avertissement
 
 Hygie n'est pas un dispositif médical. Les mesures d'une montre et les textes d'une IA peuvent être faux. En cas de doute ou de symptôme, consultez un professionnel de santé.
+
+## Soutenir le projet
+
+Hygie est gratuit et le restera. Si la carte vous est utile, vous pouvez [m'offrir un café](https://buymeacoffee.com/jrmysmallstep). C'est facultatif et n'ouvre droit à aucune fonction en plus. Une étoile sur le dépôt ou un retour d'expérience aident tout autant.
 
 ## Licence
 
