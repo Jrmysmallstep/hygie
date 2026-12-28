@@ -16,6 +16,7 @@ jobs:
       - run: pip install -r requirements_test.txt
       - run: pytest -q
       - run: node --check custom_components/hygie/frontend/hygie-card.js
+      - run: node tests/card.mjs
   hassfest:
     runs-on: ubuntu-latest
     steps:

@@ -2,6 +2,8 @@
 
 # Hygie
 
+**Français** · [English](README.en.md)
+
 [![Version](https://img.shields.io/github/v/release/Jrmysmallstep/hygie?label=version)](https://github.com/Jrmysmallstep/hygie/releases)
 [![Tests](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml/badge.svg)](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5)](https://hacs.xyz/docs/faq/custom_repositories/)
@@ -12,7 +14,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **0.8.0**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **0.9.0**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -84,7 +86,7 @@ title: Santé
 
 | Option | Rôle | Par défaut |
 |---|---|---|
-| `title` | Titre de la carte | `Santé` |
+| `title` | Titre de la carte | `Santé` (`Health` en anglais) |
 | `profile` | Capteur « Forme du jour » de la personne à afficher | La première trouvée |
 | `sections` | Blocs à afficher, dans l'ordre : `forme`, `journee`, `rapport`, `normale`, `sommeil`, `coeur`, `stress`, `corps`, `activite`, `entrainement`, `seances` | Tous |
 | `show_graphs` | Affiche la frise et les graphiques | `true` |
@@ -92,7 +94,7 @@ title: Santé
 
 **Pour une carte large sur ordinateur**, réglez la section du tableau de bord sur plusieurs colonnes. La carte passe à deux colonnes à partir de 900 pixels, puis à trois à partir de 1 400.
 
-Elle reprend les couleurs du thème [Hestia Weather](https://github.com/Niakman13/niak-weather-integration) s'il est installé. Ses textes sont en français pour le moment.
+Elle reprend les couleurs du thème [Hestia Weather](https://github.com/Niakman13/niak-weather-integration) s'il est installé. Elle s'affiche en français ou en anglais, selon la langue choisie dans Home Assistant, avec l'heure et les unités qui y sont réglées.
 
 ## La forme du jour
 
