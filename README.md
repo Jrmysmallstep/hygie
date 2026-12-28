@@ -21,7 +21,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 | **Ma normale** | Pouls, VFC, respiration, oxygène, sommeil et stress comparés à vos 4 dernières semaines |
 | **Activité** | Pas, distance, étages, calories, minutes intensives par semaine |
 | **Cœur et oxygène** | Pouls, oxymètre, respiration, tension, âge vasculaire |
-| **Sommeil** | Score, durée, phases, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
+| **Sommeil** | Score, durée, phases, stress au fil de la nuit, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
 | **Stress** | Répartition du jour et tendance sur 4 semaines |
 | **Entraînement** | Statut, VFC, VO₂ max, âge physique, charge et équilibre de charge |
 | **Corps** | Poids, masse grasse et musculaire, évolution sur 30 jours |
