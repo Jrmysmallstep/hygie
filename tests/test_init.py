@@ -527,3 +527,32 @@ def test_naps_and_skin_in_the_past():
     found = bedroom(days, today)
     assert (found["low"]["skin"], found["high"]["skin"]) == (-0.2, 0.4)
     assert "skin" not in bedroom(days, today, compared=("sleep", "gain"))["low"]
+
+
+async def test_sync_reminder_once_and_only_if_worn(hass, person, freezer):
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2026-05-12 07:00:00+00:00")
+    registry, garmin = er.async_get(hass), hass.config_entries.async_entries("garmin_connect")[0]
+    reg = registry.async_get_or_create("sensor", "garmin_connect", "wake_time", config_entry=garmin,
+        device_id=person["garmin_connect"], translation_key="wake_time")
+    hass.states.async_set(reg.entity_id, "2026-05-11T05:00:00+00:00")
+    sent = []
+
+    async def send(call):
+        sent.append(call.data["entity_id"])
+
+    hass.services.async_register("notify", "send_message", send)
+    entry = await setup(hass, person, reports=[], reminder_entity="notify.phone", reminder_time="10:00:00")
+    coordinator = entry.runtime_data
+
+    async def at(moment):
+        freezer.move_to(f"2026-05-{moment}:00+00:00")
+        await coordinator.async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        return len(sent)
+
+    assert await at("12 08:05") == 0  # not worn lately
+    coordinator._days["2026-05-11"] = {"bed": "x"}
+    assert [await at(m) for m in ("12 07:55", "12 08:05", "12 09:00")] == [0, 1, 1]
+    hass.states.async_set(reg.entity_id, "2026-05-13T05:00:00+00:00")
+    assert await at("13 08:05") == 1  # the night is there

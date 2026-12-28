@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "hygie"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONF_GARMIN_DEVICE = "garmin_device"
@@ -16,6 +16,8 @@ CONF_INSIGHTS = "insights"
 CONF_REPORTS = "reports"
 CONF_MORNING_TIME = "morning_time"
 CONF_NOTIFY_ENTITY = "notify_entity"
+CONF_REMINDER_ENTITY = "reminder_entity"
+CONF_REMINDER_TIME = "reminder_time"
 
 REPORT_MORNING = "morning"
 REPORT_ACTIVITY = "activity"
@@ -24,6 +26,7 @@ REPORT_MANUAL = "manual"
 REPORTS = [REPORT_MORNING, REPORT_ACTIVITY, REPORT_WEEKLY]
 
 DEFAULT_MORNING_TIME = "08:00:00"
+DEFAULT_REMINDER_TIME = "10:00:00"
 
 # What may be sent to the AI, by category. Body data is opt-in.
 CATEGORIES: dict[str, tuple[str, ...]] = {

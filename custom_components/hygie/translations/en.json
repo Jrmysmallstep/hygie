@@ -49,7 +49,9 @@
           "notify_entity": "Send the report to",
           "insights": "One AI sentence in each block of the card",
           "bedroom_sensor": "Bedroom temperature sensor (optional)",
-          "bedroom_humidity": "Bedroom humidity sensor (optional)"
+          "bedroom_humidity": "Bedroom humidity sensor (optional)",
+          "reminder_entity": "Sync reminder (optional)",
+          "reminder_time": "Reminder time"
         },
         "data_description": {
           "ai_task_entity": "Required to use the AI, unless Home Assistant already has a preferred model.",
@@ -59,7 +61,9 @@
           "reports": "You can also ask for a report at any time with the “Write a report” button.",
           "insights": "Written with the report, in the same call. They disappear after 18 hours.",
           "bedroom_sensor": "Compares your cooler and warmer nights. Empty: nothing shows on the card.",
-          "bedroom_humidity": "The same comparison between drier and more humid nights. Independent of temperature."
+          "bedroom_humidity": "The same comparison between drier and more humid nights. Independent of temperature.",
+          "reminder_entity": "Tells this phone, once a day, that the watch has not sent last night yet. Leave empty for no reminder.",
+          "reminder_time": "Only used when a phone is chosen above."
         }
       }
     }

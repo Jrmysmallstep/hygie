@@ -13,8 +13,8 @@ from homeassistant.helpers import selector
 
 from .const import (
     CATEGORIES, CONF_AI_TASK_ENTITY, CONF_BEDROOM_HUMIDITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
-    CONF_NOTIFY_ENTITY, CONF_REPORTS, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES,
-    DEFAULT_MORNING_TIME, DOMAIN, REPORTS,
+    CONF_NOTIFY_ENTITY, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_WITHINGS_DEVICE,
+    DEFAULT_CATEGORIES, DEFAULT_MORNING_TIME, DEFAULT_REMINDER_TIME, DOMAIN, REPORTS,
 )
 from .coordinator import HygieConfigEntry
 from .sources import GARMIN, WITHINGS
@@ -58,6 +58,10 @@ OPTIONS_SCHEMA = vol.Schema(
         vol.Optional(CONF_NOTIFY_ENTITY): selector.EntitySelector(
             selector.EntitySelectorConfig(domain="notify")
         ),
+        vol.Optional(CONF_REMINDER_ENTITY): selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="notify")
+        ),
+        vol.Required(CONF_REMINDER_TIME, default=DEFAULT_REMINDER_TIME): selector.TimeSelector(),
     }
 )
 

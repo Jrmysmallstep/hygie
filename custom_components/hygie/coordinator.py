@@ -19,8 +19,8 @@ from homeassistant.util import dt as dt_util
 from .analysis import Day, Session, analyse, parse_sessions, training_load
 from .const import (
     CONF_AI_TASK_ENTITY, CONF_BEDROOM_HUMIDITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
-    CONF_NOTIFY_ENTITY, CONF_REPORTS, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES,
-    DEFAULT_MORNING_TIME, DOMAIN, REPORT_ACTIVITY, REPORT_MANUAL, REPORT_MORNING,
+    CONF_NOTIFY_ENTITY, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_WITHINGS_DEVICE,
+    DEFAULT_CATEGORIES, DEFAULT_MORNING_TIME, DEFAULT_REMINDER_TIME, DOMAIN, REPORT_ACTIVITY, REPORT_MANUAL, REPORT_MORNING,
     REPORT_WEEKLY, REPORTS,
 )
 from .history import (
@@ -35,6 +35,11 @@ _LOGGER = logging.getLogger(__name__)
 type HygieConfigEntry = ConfigEntry[HygieCoordinator]
 
 RETRY_DELAY = timedelta(minutes=30)
+REMINDER_WINDOW = timedelta(hours=4)
+_REMINDERS = {
+    "fr": "Votre nuit n'est pas encore synchronisée : ouvrez Garmin Connect près de votre montre.",
+    "en": "Last night has not synced yet: open Garmin Connect near your watch.",
+}
 AI_TIMEOUT = 90  # seconds; an AI service can leave a request unanswered for ever
 MORNING_WINDOW = timedelta(hours=8)  # no morning report later than this
 MORNING_PATIENCE = timedelta(hours=6)  # then write without the night (watch not worn)
@@ -158,6 +163,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         await self._async_read_bedroom()
         self._fill_history(data)
         self._read_days(sources)
+        self._remind(sources)
         self._schedule_reports(data)
         return data
 
@@ -411,6 +417,33 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             if self.memory.get("weekly") != now.date().isoformat():
                 self._start(REPORT_WEEKLY, {"weekly": now.date().isoformat()})
 
+    def _night_synced(self, now: datetime) -> bool:
+        woke = dt_util.parse_datetime(str(self._values.get("wake_time", "")))
+        return woke is not None and dt_util.as_local(woke).date() == now.date()
+
+    @callback
+    def _remind(self, sources: dict[str, str]) -> None:
+        """Optional: say once a day that last night is still on the watch."""
+        options, now = self.config_entry.options, dt_util.now()
+        today = now.date()
+        if (
+            not (entity_id := options.get(CONF_REMINDER_ENTITY)) or "wake_time" not in sources
+            or self.memory.get("reminded") == today.isoformat() or self._night_synced(now)
+        ):
+            return
+        wanted = time.fromisoformat(options.get(CONF_REMINDER_TIME, DEFAULT_REMINDER_TIME))
+        start = now.replace(hour=wanted.hour, minute=wanted.minute, second=0, microsecond=0)
+        # Quiet when the watch was not worn on the last two nights either.
+        worn = any(self._days.get((today - timedelta(days=b)).isoformat(), {}).get("bed") for b in (1, 2))
+        if not worn or not start <= now <= start + REMINDER_WINDOW:
+            return
+        self.memory["reminded"] = today.isoformat()
+        self._save()
+        text = _REMINDERS["fr" if self.hass.config.language.startswith("fr") else "en"]
+        self.config_entry.async_create_background_task(
+            self.hass, self._async_send(entity_id, text), "hygie sync reminder"
+        )
+
     def _morning_due(self, now: datetime) -> bool:
         if self.memory.get("morning") == now.date().isoformat():
             return False
@@ -418,9 +451,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         start = now.replace(hour=wanted.hour, minute=wanted.minute, second=0, microsecond=0)
         if not start <= now <= start + MORNING_WINDOW:
             return False
-        woke = dt_util.parse_datetime(str(self._values.get("wake_time", "")))
-        synced = woke is not None and dt_util.as_local(woke).date() == now.date()
-        return synced or now >= start + MORNING_PATIENCE
+        return self._night_synced(now) or now >= start + MORNING_PATIENCE
 
     @callback
     def _start(self, kind: str, done: dict[str, Any]) -> None:
@@ -523,11 +554,13 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         await self._async_notify(text)
 
     async def _async_notify(self, text: str) -> None:
-        if not (entity_id := self.config_entry.options.get(CONF_NOTIFY_ENTITY)):
-            return
+        if entity_id := self.config_entry.options.get(CONF_NOTIFY_ENTITY):
+            await self._async_send(entity_id, text)
+
+    async def _async_send(self, entity_id: str, text: str) -> None:
         try:
             await self.hass.services.async_call(
                 "notify", "send_message", {"entity_id": entity_id, "message": text}, blocking=True
             )
-        except Exception as err:  # noqa: BLE001 - the report itself is saved
-            _LOGGER.warning("The report was written but not sent: %s", err)
+        except Exception as err:  # noqa: BLE001 - never a reason to stop
+            _LOGGER.warning("The message could not be sent to %s: %s", entity_id, err)

@@ -9,7 +9,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **0.6.0**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **0.7.0**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -124,6 +124,10 @@ Dans **Hygie > Configurer**, choisissez un capteur de température, un capteur d
 2. Allumez l'interrupteur **Analyse IA**.
 
 Vous obtenez un rapport le matin, après une séance ou le dimanche soir, et une phrase dans chaque bloc. Le matin, l'heure choisie est un minimum : le rapport attend que votre montre ait envoyé la nuit, pendant six heures au plus. Le tout tient en un seul appel à l'IA par rapport. Il peut aussi être envoyé sur votre téléphone.
+
+## Rappel de synchronisation (facultatif)
+
+Une montre envoie ses données quand elle le décide. En haut de la carte, l'heure du dernier envoi passe en orange après trois heures. Dans **Hygie > Configurer**, vous pouvez aussi choisir un téléphone à prévenir, une fois par jour, si la nuit n'est toujours pas arrivée à l'heure voulue. Rien n'est envoyé si la montre n'a pas été portée les deux nuits précédentes.
 
 ## Vie privée
 

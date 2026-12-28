@@ -16,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .analysis import LEVELS
+from .const import VERSION
 from .coordinator import HygieConfigEntry, HygieData
 from .entity import HygieEntity
 
@@ -67,7 +68,7 @@ class FormSensor(HygieEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = list(LEVELS)
-    _unrecorded_attributes = frozenset({"reasons", "sources", "training_load", "history", "events", "usual", "regularity", "bedroom"})
+    _unrecorded_attributes = frozenset({"reasons", "sources", "training_load", "history", "events", "usual", "regularity", "bedroom", "version"})
 
     @property
     def native_value(self) -> str | None:
@@ -79,7 +80,7 @@ class FormSensor(HygieEntity, SensorEntity):
         return {
             "reasons": data.day.reasons, "sources": data.sources, "training_load": data.load,
             "history": data.history, "events": data.events, "usual": data.usual,
-            "regularity": data.regularity, "bedroom": data.bedroom,
+            "regularity": data.regularity, "bedroom": data.bedroom, "version": VERSION,
         }
 
 

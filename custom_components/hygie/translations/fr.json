@@ -49,7 +49,9 @@
           "notify_entity": "Envoyer le rapport à",
           "insights": "Une phrase d’IA dans chaque bloc de la carte",
           "bedroom_sensor": "Capteur de température de la chambre (facultatif)",
-          "bedroom_humidity": "Capteur d’humidité de la chambre (facultatif)"
+          "bedroom_humidity": "Capteur d’humidité de la chambre (facultatif)",
+          "reminder_entity": "Rappel de synchronisation (facultatif)",
+          "reminder_time": "Heure du rappel"
         },
         "data_description": {
           "ai_task_entity": "À choisir pour utiliser l’IA, sauf si un modèle préféré est déjà défini dans Home Assistant.",
@@ -59,7 +61,9 @@
           "reports": "Vous pourrez aussi demander un rapport à tout moment avec le bouton « Rédiger un rapport ».",
           "insights": "Rédigées en même temps que le rapport, sans appel supplémentaire. Elles disparaissent après 18 heures.",
           "bedroom_sensor": "Pour comparer vos nuits fraîches et vos nuits chaudes. Vide : rien n’apparaît sur la carte.",
-          "bedroom_humidity": "Même comparaison, entre nuits sèches et nuits humides. Indépendant de la température."
+          "bedroom_humidity": "Même comparaison, entre nuits sèches et nuits humides. Indépendant de la température.",
+          "reminder_entity": "Prévient sur ce téléphone, une fois par jour, si la nuit n’a pas encore été envoyée par la montre. Laissez vide pour ne rien recevoir.",
+          "reminder_time": "Utilisée seulement si un téléphone est choisi ci-dessus."
         }
       }
     }

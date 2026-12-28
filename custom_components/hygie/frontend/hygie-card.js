@@ -1,6 +1,6 @@
-/* Carte Hygie 0.6.0 */
+/* Carte Hygie 0.7.0 */
 (() => {
-  const VERSION = '0.6.0';
+  const VERSION = '0.7.0';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['corps','Corps'],['activite','Activité'],['entrainement','Entraînement'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -86,7 +86,7 @@
   .bars div span{font-variant-numeric:tabular-nums;white-space:nowrap}.bars div em{font-style:normal;align-self:end}
   .bars u{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--fg) 38%,transparent);bottom:calc(18px + (100% - 34px) * var(--g));pointer-events:none}
   .line svg{width:100%;height:58px;display:block;overflow:visible;touch-action:pan-y}
-  .bars s{text-decoration:none;color:var(--fg2);text-align:center;align-self:end}.s{font-size:12px;color:var(--fg2)}.h .r.sy{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--fg2);cursor:pointer;--mdc-icon-size:15px}
+  .bars s{text-decoration:none;color:var(--fg2);text-align:center;align-self:end}.s{font-size:12px;color:var(--fg2)}.h .r.sy{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--fg2);cursor:pointer;--mdc-icon-size:15px}.h .r.sy.late{color:var(--fg);font-weight:600;background:color-mix(in srgb,var(--level2) 55%,transparent);border-radius:999px;padding:4px 10px}.upd{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;padding:10px 20px;background:color-mix(in srgb,var(--level1) 30%,transparent)}
   .leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--fg2)}.leg b{color:var(--fg);font-weight:700}
   .leg span.nb::before{display:none}.leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}
   .row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
@@ -104,7 +104,7 @@
 
   class HygieCard extends HTMLElement {
     constructor() { super(); this.attachShadow({mode:'open'}); this._hist = {}; this._sig = '';
-      const open = ev => { if (ev.target.closest?.('[data-gen]')) { if (ev.type === 'click') this._generate(); return; } const el = ev.target.closest?.('[data-e]'); if (el?.dataset.e) this.dispatchEvent(new CustomEvent('hass-more-info', {bubbles:true, composed:true, detail:{entityId:el.dataset.e}})); };
+      const open = ev => { if (ev.target.closest?.('[data-reload]')) { if (ev.type === 'click') location.reload(); return; } if (ev.target.closest?.('[data-gen]')) { if (ev.type === 'click') this._generate(); return; } const el = ev.target.closest?.('[data-e]'); if (el?.dataset.e) this.dispatchEvent(new CustomEvent('hass-more-info', {bubbles:true, composed:true, detail:{entityId:el.dataset.e}})); };
       this.shadowRoot.addEventListener('pointermove', e => this._read(e));
       this.shadowRoot.addEventListener('pointerdown', e => this._read(e));
       this.shadowRoot.addEventListener('pointerout', e => { const c = e.target.closest?.('[data-line]')?.parentNode.querySelector('[data-cap]'); if (c?.dataset.html && e.pointerType === 'mouse') c.innerHTML = c.dataset.html; });
@@ -235,11 +235,18 @@
       const y = v => 60 - v / 100 * 54, p = bb.map(x => `${(pc(x.t) * 3).toFixed(1)},${y(x.v).toFixed(1)}`), used = [...new Set(ev.map(e => e.type))];
       return `<section><div class="in"><div class="h"><span class="ic" style="--c:var(--cold)">${icon('timeline-clock-outline')}</span>Ma journée<span class="r">dernières 24 heures</span></div><div class="tl">${bb.length > 2 ? `<div class="gr"><div class="cap"><span>Body Battery</span><span>entre <b>${fmt(Math.min(...bb.map(x => x.v)))}</b> et <b>${fmt(Math.max(...bb.map(x => x.v)))}</b></span></div></div><svg class="curve" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Body Battery, de ${fmt(bb[0].v)} à ${fmt(bb.at(-1).v)}"><polygon points="${p[0].split(',')[0]},64 ${p.join(' ')} 300,64" fill="var(--fg2)" opacity=".16"/><polyline points="${p.join(' ')}" fill="none" stroke="var(--fg2)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` : ''}${chips.length ? `<div class="chips">${chips.map(e => `<span class="chip${e.wide ? ' wd' : ''}" style="left:${e.x}%;--c:var(--${e.k[0]})">${icon(ic(e))}${e.impact > 0 ? '+' : '−'}${Math.abs(e.impact)}</span>`).join('')}</div>` : ''}<div class="track">${ev.map(e => { const a = pc(e.s), w = pc(e.f) - a; return `<i style="left:${a}%;width:${w}%;--c:var(--${e.k[0]})" title="${e.k[2]}, ${hhmm(e.s)} à ${hhmm(e.f)}">${w > 5 ? icon(ic(e)) : ''}</i>`; }).join('')}<span class="now"></span></div><div class="hours">${hours.join('')}<span class="end">maintenant</span></div></div><div class="leg">${used.map(k => `<span style="--c:var(--${K[k][0]})">${K[k][2]} <b>${hm(k === 'sleep' ? ev.filter(e => e.type === k).sort((a, b) => a.s - b.s).at(-1).minutes : ev.filter(e => e.type === k).reduce((n, e) => n + (Math.min(e.f, end) - Math.max(e.s, t0)) / 6e4, 0))}</b></span>`).join('')}${chips.length ? '<span class="nb">+ / − : effet sur la Body Battery</span>' : ''}</div></div></section>`;
     }
+    _update() {
+      const v = this._attr('version'); if (!v || v === VERSION) return '';
+      const n = x => x.split('.').reduce((a, b) => a * 1000 + (parseInt(b) || 0), 0);
+      return n(v) > n(VERSION) ? '<div class="upd"><span>Hygie a été mis à jour. Recharge la page pour voir la nouvelle carte.</span><button class="act" data-reload>Recharger</button></div>' : '<div class="upd"><span>Redémarre Home Assistant pour terminer la mise à jour de Hygie.</span></div>'; }
+    connectedCallback() { clearInterval(this._tick); this._tick = setInterval(() => { if (this._hass && this._c) this._render(); }, 3e5); }
+    disconnectedCallback() { clearInterval(this._tick); }
     _synced() {
       const s = this._hass.states[this._map.last_synced]; if (!s || s.state === 'unavailable') return '';
       const t = new Date(s.state), hh = t.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}), ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
-      const say = isNaN(t) ? 'pas encore synchronisée aujourd’hui' : ago <= 0 ? `synchronisée à ${hh}` : ago === 1 ? `synchronisée hier à ${hh}` : `synchronisée le ${t.toLocaleDateString('fr-FR', {day:'numeric', month:'long'})}`;
-      return `<span class="r sy"${this._a('last_synced')}>${icon('watch')}${say}</span>`; }
+      const say = isNaN(t) ? 'rien reçu aujourd’hui' : ago <= 0 ? `synchronisée à ${hh}` : ago === 1 ? `synchronisée hier à ${hh}` : `synchronisée le ${t.toLocaleDateString('fr-FR', {day:'numeric', month:'long'})}`;
+      const late = isNaN(t) ? new Date().getHours() >= 3 : Date.now() - t > 3 * 36e5;
+      return `<span class="r sy${late ? ' late' : ''}"${this._a('last_synced')}>${icon('watch')}${say}</span>`; }
     _forme() {
       const bb = this._n('body_battery_most_recent'), rk = this._pick('training_readiness','morning_training_readiness'), rd = this._n(rk), sl = this._n('sleep_score'), hrv = HRV[this._s('hrv_status')?.state], rec = this._min('recovery_time');
       if ([bb, rd, sl].every(x => x == null)) return '';
@@ -302,7 +309,7 @@
       this._drawn = true; const order = this._c.sections?.length ? this._c.sections : SECTIONS.map(x => x[0]);
       const known = order.filter(s => SECTIONS.some(x => x[0] === s)), wide = s => ['forme','journee','rapport'].includes(s), draw = l => l.map(s => this['_' + s]()).join('');
       const rest = draw(known.filter(s => !wide(s))), body = draw(known.filter(wide)) + (rest && `<div class="cols">${rest}</div>`);
-      const html = `<style>${CSS}</style><ha-card class="${this._c.background_mode === 'theme' ? 'theme' : ''}">${body || `<section><div class="in"><div class="h">${icon('heart-pulse')}${esc(this._c.title)}</div><div class="empty">${this._form ? 'Aucune mesure disponible pour le moment. Vérifiez que Garmin Connect ou Withings est bien connecté.' : 'Ajoutez d’abord l’intégration Hygie dans Paramètres, Appareils et services.'}</div></div></section>`}</ha-card>`;
+      const html = `<style>${CSS}</style><ha-card class="${this._c.background_mode === 'theme' ? 'theme' : ''}">${this._update()}${body || `<section><div class="in"><div class="h">${icon('heart-pulse')}${esc(this._c.title)}</div><div class="empty">${this._form ? 'Aucune mesure disponible pour le moment. Vérifiez que Garmin Connect ou Withings est bien connecté.' : 'Ajoutez d’abord l’intégration Hygie dans Paramètres, Appareils et services.'}</div></div></section>`}</ha-card>`;
       if (html !== this._html) { this._html = html; this.shadowRoot.innerHTML = html; }
     }
   }
