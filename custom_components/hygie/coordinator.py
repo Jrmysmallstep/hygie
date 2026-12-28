@@ -482,6 +482,9 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             and regularity(self._days, now.date(), dt_util.get_default_time_zone()),
             "bedroom_and_sleep": "bedroom" in allowed and self._bedroom("sleep", "gain"),
         }
+        if "sleep" in allowed and (score := self.hass.states.get(sources.get("sleep_score", ""))):
+            # The number of restless moments means little: use Garmin's rating.
+            extras["night_calm_rated_by_garmin"] = score.attributes.get("restlessness_qualifier")
         payload |= {key: value for key, value in extras.items() if value}
         insights = options.get(CONF_INSIGHTS, True)
         call: dict[str, Any] = {

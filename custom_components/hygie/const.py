@@ -34,7 +34,7 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
     "recovery": (
         "training_readiness", "body_battery_most_recent", "body_battery_highest",
         "body_battery_lowest", "recovery_time", "hrv_status", "hrv_last_night_avg",
-        "hrv_weekly_avg",
+        "hrv_last_night_5min_high", "hrv_weekly_avg",
     ),
     "heart": (
         "resting_heart_rate", "last_7_days_avg_resting_heart_rate", "avg_spo2",

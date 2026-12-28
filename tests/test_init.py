@@ -500,15 +500,19 @@ async def test_skin_and_nap_are_kept(hass, person, ai, freezer):
     freezer.move_to("2026-05-12 14:00:00+00:00")
     registry, garmin = er.async_get(hass), hass.config_entries.async_entries("garmin_connect")[0]
     for key, value, unit in (("wake_time", "2026-05-12T05:01:00+00:00", None), ("nap_time", 35, "min"),
-                             ("skin_temp_change", 0.9, "°F")):
+                             ("skin_temp_change", 0.9, "°F"),
+                             ("sleep_restless_moments", 40, None), ("hrv_last_night_5min_high", 60, "ms")):
         reg = registry.async_get_or_create("sensor", "garmin_connect", key, config_entry=garmin,
             device_id=person["garmin_connect"], translation_key=key)
         hass.states.async_set(reg.entity_id, value, {"unit_of_measurement": unit})
+    hass.states.async_set("sensor.garmin_connect_sleep_score", 82, {"restlessness_qualifier": "excellent"})
     entry = await setup(hass, person, reports=[], categories=["sleep", "bedroom"])
     today = entry.runtime_data.data.history[-1]
     assert (today["nap"], today["skin"]) == (35, 0.5)
     entry.runtime_data.set_ai_enabled(True)
     await entry.runtime_data.async_generate_now()
+    assert '"night_calm_rated_by_garmin": "excellent"' in ai[0]["instructions"]
+    assert "hrv_last_night_5min_high" not in ai[0]["instructions"]  # recovery is not ticked
     assert "nap_time" in ai[0]["instructions"] and '"skin' not in ai[0]["instructions"]
 
 
