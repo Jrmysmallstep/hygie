@@ -50,6 +50,8 @@
   const temp = (c, d) => fmt(F ? c * 1.8 + 32 : c, d), gap = c => fmt(Math.abs(F ? c * 1.8 : c), 1), deg = () => F ? '°F' : '°C';
   const fmt = (v, d = 0) => v == null ? '–' : v.toLocaleString(LOC, {minimumFractionDigits: d, maximumFractionDigits: d});
   const hm = m => m == null ? '–' : m < 60 ? `${Math.round(m)} min` : L(`${Math.floor(Math.round(m) / 60)} h ${String(Math.round(m) % 60).padStart(2, '0')}`, `${Math.floor(Math.round(m) / 60)}h${Math.round(m) % 60 ? ` ${String(Math.round(m) % 60).padStart(2, '0')}m` : ''}`);
+  // Opening Garmin Connect makes the watch sync. The Home Assistant app for Android launches app:// links; elsewhere, the website.
+  const garminApp = () => { const ua = navigator.userAgent || ''; return /Android/.test(ua) && /Home Assistant/.test(ua) ? 'app://com.garmin.android.apps.connectmobile' : /iPhone/.test(ua) ? 'gcm-ciq://' : 'https://connect.garmin.com/'; };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   const TRAIN = {peaking:['Pic de forme','calm'],productive:['Productif','calm'],maintaining:['Maintien','calm'],recovery:['Récupération','cold'],unproductive:['Non productif','level2'],detraining:['Désentraînement','level1'],overreaching:['Surcharge','level3'],strained:['Sous tension','level2'],paused:['En pause','cold'],no_status:['Pas encore de statut','none']};
@@ -133,7 +135,7 @@
   .bars u{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--fg) 38%,transparent);bottom:calc(18px + (100% - 34px) * var(--g));pointer-events:none}
   .line svg{width:100%;height:58px;display:block;overflow:visible;touch-action:pan-y}
   .tl .track i.act1{min-width:6px}
-  .bars s{text-decoration:none;color:var(--fg2);text-align:center;align-self:end}.s{font-size:12px;color:var(--fg2)}.h .r.sy{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--fg2);cursor:pointer;--mdc-icon-size:15px}.h .r.sy.late{color:var(--fg);font-weight:600;background:color-mix(in srgb,var(--level2) 55%,transparent);border-radius:999px;padding:4px 10px}.upd{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;padding:10px 20px;background:color-mix(in srgb,var(--level1) 30%,transparent)}
+  .bars s{text-decoration:none;color:var(--fg2);text-align:center;align-self:end}.s{font-size:12px;color:var(--fg2)}.h .r.sy{text-decoration:none;position:relative;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--fg2);cursor:pointer;--mdc-icon-size:15px}.h .r.sy::after{content:"";position:absolute;inset:-12px -8px}.h .r.sy:hover{color:var(--fg)}.h .r.sy:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px;border-radius:6px}.h .r.sy.late{color:var(--fg);font-weight:600;background:color-mix(in srgb,var(--level2) 55%,transparent);border-radius:999px;padding:4px 10px}.upd{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;padding:10px 20px;background:color-mix(in srgb,var(--level1) 30%,transparent)}
   .leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--fg2)}.leg b{color:var(--fg);font-weight:700}
   .leg span.nb::before{display:none}.leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}
   .row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
@@ -324,7 +326,8 @@
       const at = new Date(s.state), hh = isNaN(at) ? '' : clockAt(at), ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5);
       const say = isNaN(at) ? L('rien reçu aujourd’hui', 'nothing received today') : ago <= 0 ? L(`synchronisée à ${hh}`, `synced at ${hh}`) : ago === 1 ? L(`synchronisée hier à ${hh}`, `synced yesterday at ${hh}`) : L('synchronisée le ', 'synced on ') + date(at, {day:'numeric', month:'long'});
       const late = isNaN(at) ? new Date().getHours() >= 3 : Date.now() - at > 3 * 36e5;
-      return `<span class="r sy${late ? ' late' : ''}"${this._a('last_synced')}>${icon('watch')}${say}</span>`; }
+      const hint = L('Ouvrir Garmin Connect', 'Open Garmin Connect');
+      return `<a class="r sy${late ? ' late' : ''}" href="${garminApp()}" target="_blank" rel="noreferrer" title="${hint}" aria-label="${say}. ${hint}">${icon('watch')}${say}</a>`; }
     _forme() {
       const bb = this._n('body_battery_most_recent'), rk = this._pick('training_readiness','morning_training_readiness'), rd = this._n(rk), sl = this._n('sleep_score'), hrv = HRV[this._s('hrv_status')?.state], rec = this._min('recovery_time');
       if ([bb, rd, sl].every(x => x == null)) return '';

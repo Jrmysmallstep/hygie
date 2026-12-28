@@ -132,7 +132,7 @@ Vous obtenez un rapport le matin, après une séance ou le dimanche soir, et une
 
 ## Rappel de synchronisation (facultatif)
 
-Une montre envoie ses données quand elle le décide. En haut de la carte, l'heure du dernier envoi passe en orange après trois heures. Dans **Hygie > Configurer**, vous pouvez aussi choisir un téléphone à prévenir, une fois par jour, si la nuit n'est toujours pas arrivée à l'heure voulue. Rien n'est envoyé si la montre n'a pas été portée les deux nuits précédentes.
+Une montre envoie ses données quand elle le décide. En haut de la carte, l'heure du dernier envoi passe en orange après trois heures. Touchez-la pour ouvrir Garmin Connect, ce qui lance une synchronisation si la dernière n'est pas toute récente. Dans **Hygie > Configurer**, vous pouvez aussi choisir un téléphone à prévenir, une fois par jour, si la nuit n'est toujours pas arrivée à l'heure voulue. Rien n'est envoyé si la montre n'a pas été portée les deux nuits précédentes.
 
 ## Vie privée
 

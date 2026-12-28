@@ -132,7 +132,7 @@ You get a report in the morning, after a workout or on Sunday evening, and one s
 
 ## Sync reminder (optional)
 
-A watch sends its data when it decides to. At the top of the card, the time of the last sync turns orange after three hours. In **Hygie > Configure**, you can also choose a phone to notify, once a day, if the night still has not arrived by the time you set. Nothing is sent if the watch was not worn on the two previous nights.
+A watch sends its data when it decides to. At the top of the card, the time of the last sync turns orange after three hours. Tap it to open Garmin Connect, which starts a sync unless one has just finished. In **Hygie > Configure**, you can also choose a phone to notify, once a day, if the night still has not arrived by the time you set. Nothing is sent if the watch was not worn on the two previous nights.
 
 ## Privacy
 

@@ -67,6 +67,12 @@ for (const text of [en, de]) {
   const left = text.match(/[a-zàâçéèêëîïôûùœ’]*[àâçéèêëîïôûùœ][a-zàâçéèêëîïôûùœ]*|\b(?:nuits?|jours?|hier|aujourd|moyenne|entre|et|de|du|la|le|les|sur|avec|pour|pas|en|tes|ta|une?|sommeil|pouls|poids)\b/gi) || [];
   assert.deepEqual([...new Set(left)], [], 'French words left in the English card');
 }
+// The sync time opens Garmin Connect: the app on a phone, the website elsewhere.
+const link = async ua => { Object.defineProperty(globalThis, 'navigator', {value: {userAgent: ua, language: 'fr'}, configurable: true}); return (await draw('fr')).match(/<a class="r sy[^>]*href="([^"]*)"/)[1]; };
+assert.equal(await link('Mozilla/5.0 (Linux; Android 16; Pixel) Mobile Home Assistant/2026.12.1 (Android 16)'), 'app://com.garmin.android.apps.connectmobile');
+assert.equal(await link('Mozilla/5.0 (Linux; Android 16; Pixel) Chrome/140 Mobile'), 'https://connect.garmin.com/');
+assert.equal(await link('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Home Assistant/2026.12'), 'gcm-ciq://');
+assert.equal(await link('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'https://connect.garmin.com/');
 assert.ok(!/undefined|NaN|\[object/.test(fr + en + de));
 
 // Every fixed text of the tables has a translation.
