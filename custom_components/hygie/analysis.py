@@ -12,6 +12,9 @@ LEVELS = ("rest", "light", "moderate", "sustained")
 HARD_LOAD = 200
 HARD_AEROBIC_EFFECT = 4.0
 LONG_BREAK_DAYS = 10
+# Below this, a session is a warm-up: it does not end a long break.
+REAL_SESSION_MINUTES = 15
+REAL_SESSION_LOAD = 30
 
 
 @dataclass(slots=True)
@@ -29,6 +32,10 @@ class Session:
     @property
     def hard(self) -> bool:
         return (self.load or 0) >= HARD_LOAD or (self.aerobic_effect or 0) >= HARD_AEROBIC_EFFECT
+
+    @property
+    def real(self) -> bool:
+        return self.minutes >= REAL_SESSION_MINUTES or (self.load or 0) >= REAL_SESSION_LOAD
 
 
 @dataclass(slots=True)
@@ -67,7 +74,9 @@ def parse_sessions(raw: Any, tz: Any) -> list[Session]:
         if start.tzinfo is None:
             start = start.replace(tzinfo=tz)
         distance = _number(item.get("distance"))
-        seconds = _number(item.get("movingDuration")) or _number(item.get("duration")) or 0
+        # Moving time suits a ride with stops; indoors it would drop the rest between sets.
+        moving, total = _number(item.get("movingDuration")), _number(item.get("duration"))
+        seconds = (moving or total if distance else total or moving) or 0
         sessions.append(
             Session(
                 type=str(item.get("activityType") or "other"),
@@ -149,11 +158,22 @@ def analyse(
     if battery is not None and battery < 20 and base[0] != "body_battery_most_recent":
         cap(1, "empty_battery")
 
-    if day.days_since_session is not None and day.days_since_session >= LONG_BREAK_DAYS:
+    if _easing_back(day.sessions, now):
         cap(2, "long_break")
 
     day.level = LEVELS[level]
     return day
+
+
+def _easing_back(sessions: list[Session], now: datetime) -> bool:
+    """No real session for a while, or only the first one after a long break."""
+    real = [s.start for s in sessions if s.real and s.start <= now]
+    pause = timedelta(days=LONG_BREAK_DAYS)
+    if not real:
+        return bool(sessions) and now - sessions[-1].start >= pause
+    if now - real[0] >= pause:
+        return True
+    return len(real) > 1 and real[0] - real[1] >= pause and now - real[0] <= timedelta(days=3)
 
 
 def _family(key: str) -> str:

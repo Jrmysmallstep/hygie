@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from statistics import mean, stdev
 from typing import Any
@@ -125,6 +125,21 @@ def recent_events(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
                 {"impact": day["gain"]} if day.get("gain") is not None else {}
             )
     return [seen[key] for key in sorted(seen)]
+
+
+def with_sessions(events: list[dict[str, Any]], sessions: Iterable[Any], now: datetime) -> list[dict[str, Any]]:
+    """Add the sessions Garmin has not placed on its own timeline yet."""
+    placed = [datetime.fromisoformat(e["start"]) for e in events if e["type"] == "activity"]
+    added = [
+        {
+            "type": "activity", "start": s.start.astimezone(UTC).isoformat(),
+            "minutes": max(1, round(s.minutes)), "sport": s.type,
+        }
+        for s in sessions
+        if timedelta(0) <= now - s.start <= timedelta(days=2)
+        and not any(abs(s.start - start) <= timedelta(minutes=5) for start in placed)
+    ]
+    return sorted(events + added, key=lambda e: e["start"])
 
 
 def trends(days: Mapping[str, Any], today: date, allowed: set[str]) -> dict[str, Any]:

@@ -39,3 +39,24 @@ def test_week_and_bad_entries():
     raw = [session(10, activityTrainingLoad=50), session(100), session(200), {"startTime": "?"}, None]
     day = analyse({"sleep_score": 70}, parse_sessions(raw, UTC), NOW)
     assert (day.sessions_7d, day.minutes_7d, day.load_7d, day.days_since_session) == (2, 120, 50, 1)  # yesterday evening
+
+
+def test_a_few_minutes_do_not_end_a_long_break():
+    short = session(1, movingDuration=114, duration=330, distance=0, activityTrainingLoad=0.3)
+    before = session(13 * 24, activityTrainingLoad=309)
+    ready = {"training_readiness": 98}
+    day = analyse(ready, parse_sessions([short, before], UTC), NOW)
+    assert (day.level, day.reasons[-1], day.days_since_session) == ("moderate", "long_break", 0)
+    assert day.sessions[0].minutes == 5.5  # the rest between sets counts
+    first = session(20, activityTrainingLoad=80)
+    assert analyse(ready, parse_sessions([first, before], UTC), NOW).level == "moderate"
+    assert analyse(ready, parse_sessions([first, session(70), before], UTC), NOW).level == "sustained"
+
+
+def test_sessions_reach_the_timeline_at_once():
+    from custom_components.hygie.history import with_sessions
+
+    sessions = parse_sessions([session(1), session(3), session(80)], UTC)
+    listed = {"type": "activity", "start": (NOW - timedelta(hours=3)).isoformat(), "minutes": 60, "impact": -9}
+    events = with_sessions([listed], sessions, NOW)
+    assert [e.get("impact") for e in events] == [-9, None] and events[1]["sport"] == "cycling"

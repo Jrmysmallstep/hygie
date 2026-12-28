@@ -25,7 +25,7 @@ from .const import (
 )
 from .history import (
     BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, missing_days, night_averages,
-    has_event, parse_day, public_history, recent_events, regularity, trends,
+    has_event, parse_day, public_history, recent_events, regularity, trends, with_sessions,
 )
 from .report import build_data, build_instructions, build_structure, parse_answer
 from .sources import GARMIN, WITHINGS, find_sources
@@ -191,7 +191,8 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
     def _fill_history(self, data: HygieData) -> None:
         """Everything worked out from the past days."""
         days, today = self._days, dt_util.now().date()
-        data.history, data.events = public_history(days, today), recent_events(days, today)
+        data.history = public_history(days, today)
+        data.events = with_sessions(recent_events(days, today), data.day.sessions, dt_util.now())
         data.usual = compared_with_usual(days, today)
         data.regularity = regularity(days, today, dt_util.get_default_time_zone())
         data.bedroom = self._bedroom()
