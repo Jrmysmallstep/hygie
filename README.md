@@ -183,7 +183,7 @@ Hygie n'est pas un dispositif médical. Les mesures d'une montre et les textes d
 
 ## Soutenir le projet
 
-Hygie est gratuit et le restera. Si la carte vous est utile, vous pouvez [m'offrir un café](https://buymeacoffee.com/jrmysmallstep). C'est facultatif et n'ouvre droit à aucune fonction en plus. Une étoile sur le dépôt ou un retour d'expérience aident tout autant.
+Hygie est gratuit. Si la carte vous est utile, vous pouvez [m'offrir un café](https://buymeacoffee.com/jrmysmallstep). C'est facultatif et n'ouvre droit à aucune fonction en plus. Une étoile sur le dépôt ou un retour d'expérience aident tout autant.
 
 ## Licence
 
