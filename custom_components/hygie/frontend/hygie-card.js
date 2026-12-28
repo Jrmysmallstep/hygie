@@ -211,8 +211,13 @@
       return this._sec('tune-variant', 'Ma normale', rows.length ? `<div class="us">${rows.join('')}</div><span class="s">Comparé à tes 4 dernières semaines. Un écart isolé est courant. Ce n’est pas un diagnostic.</span>` : '', n ? `${n} écart${n > 1 ? 's' : ''}` : 'tout est habituel');
     }
     _nights() {
-      const by = Object.fromEntries(this._days.map(x => [x.d, x])), rg = this._attr('regularity') || {}, clock = t => { const d = new Date(t); return (d.getHours() * 60 + d.getMinutes() + 720) % 1440; }, txt = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}).replace(':', 'h');
-      const l = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 6 + i); const x = by[this._iso(d)] || {}; return {d, sleep:x.sleep, bed:x.bed, wake:x.wake, a:x.bed ? clock(x.bed) : null, z:x.wake ? clock(x.wake) : null}; }), ok = l.filter(x => x.a != null && x.z > x.a);
+      const by = Object.fromEntries(this._days.map(x => [x.d, x])), rg = this._attr('regularity') || {}, txt = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}).replace(':', 'h');
+      const l = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 6 + i); const x = by[this._iso(d)] || {}; return {d, sleep:x.sleep, bed:x.bed, wake:x.wake, a:null, z:null}; });
+      // Nights are placed around their own average hour, not from a fixed one: some people sleep across noon.
+      const seen = l.filter(x => x.bed && new Date(x.wake) > new Date(x.bed)), mid = x => { const d = new Date((+new Date(x.bed) + +new Date(x.wake)) / 2); return d.getHours() * 60 + d.getMinutes(); }, rad = Math.PI / 720;
+      const m0 = Math.atan2(seen.reduce((n, x) => n + Math.sin(mid(x) * rad), 0), seen.reduce((n, x) => n + Math.cos(mid(x) * rad), 0)) / rad;
+      for (const x of seen) { const o = ((mid(x) - m0 + 720) % 1440 + 1440) % 1440 - 720, half = (new Date(x.wake) - new Date(x.bed)) / 12e4; x.a = o - half; x.z = o + half; }
+      const ok = seen;
       if (ok.length < 4) return ''; const lo = Math.min(...ok.map(x => x.a)), hi = Math.max(...ok.map(x => x.z)), pc = v => (v - lo) / (hi - lo) * 100, short = v => `${Math.floor(Math.round(v) / 60)}h${String(Math.round(v) % 60).padStart(2, '0')}`, sl = l.map(x => x.sleep).filter(x => x != null);
       return `<div class="gr"><div class="cap"><span>7 dernières nuits${sl.length ? `, moyenne <b>${short(sl.reduce((a, b) => a + b, 0) / sl.length)}</b>` : ''}</span>${rg.bed ? `<span>coucher <b>${rg.bed.replace(':', 'h')}</b> ± ${hm(rg.bed_varies_by)}, lever <b>${rg.wake.replace(':', 'h')}</b> ± ${hm(rg.wake_varies_by)}</span>` : ''}</div><div class="nights">${l.map((x, i) => { const has = x.a != null && x.z > x.a; return `<div${i === 6 ? ' class="on"' : ''}><span>${has ? txt(x.bed) : ''}</span><span class="z">${has ? `<i style="top:${pc(x.a)}%;bottom:${100 - pc(x.z)}%">${x.sleep != null ? short(x.sleep) : ''}</i>` : ''}</span><span>${has ? txt(x.wake) : ''}</span><em>${x.d.toLocaleDateString('fr-FR', {weekday:'short'}).replace('.', '')}</em></div>`; }).join('')}</div></div>`;
     }

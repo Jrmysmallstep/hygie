@@ -567,3 +567,26 @@ def test_intensity_and_sedentary_time_are_kept():
     for d in days.values():
         d["sedentary_minutes"] = 540
     assert trends(days, today, {"activity"})["sedentary_minutes"]["last_7_days_average"] == 540
+
+
+def test_regularity_for_shift_workers():
+    """Reported by a tester: waking at 11:50 and 12:10 averaged to midnight."""
+    from datetime import UTC, date, datetime, timedelta
+
+    from custom_components.hygie.history import regularity
+
+    today = date(2026, 5, 28)
+
+    def week(wakes):
+        days = {}
+        for back, (hour, minute) in enumerate(wakes):
+            day = today - timedelta(days=back)
+            wake = datetime(day.year, day.month, day.day, hour, minute, tzinfo=UTC)
+            days[day.isoformat()] = {"wake": wake.isoformat(), "bed": (wake - timedelta(hours=7)).isoformat()}
+        return regularity(days, today, UTC)
+
+    noon = week([(11, 50), (12, 10)] * 3)
+    assert (noon["wake"], noon["wake_varies_by"], noon["bed"]) == ("12:00", 10, "05:00")
+    midnight = week([(23, 50), (0, 10)] * 3)
+    assert (midnight["wake"], midnight["wake_varies_by"]) == ("00:00", 10)
+    assert week([(7, 0), (19, 0)] * 3) == {}  # opposite hours have no meaningful average

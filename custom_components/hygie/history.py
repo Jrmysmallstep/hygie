@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime, timedelta, tzinfo
+from math import atan2, cos, hypot, sin, tau
 from statistics import mean, stdev
 from typing import Any
 
@@ -204,9 +205,22 @@ def compared_with_usual(days: Mapping[str, Any], today: date) -> dict[str, dict[
 
 
 def _clock(moment: str, tz: tzinfo) -> int:
-    """Minutes since noon, so that 23:30 and 00:30 are one hour apart."""
     local = datetime.fromisoformat(moment).astimezone(tz)
-    return (local.hour * 60 + local.minute - 720) % 1440
+    return local.hour * 60 + local.minute
+
+
+def _average_clock(clocks: list[int]) -> tuple[float, float] | None:
+    """Average time of day and how much it moves, in minutes.
+
+    Times are points on a dial: an ordinary mean breaks wherever the count restarts,
+    at midnight for most people and at noon for those who sleep in the morning.
+    """
+    angles = [clock / 1440 * tau for clock in clocks]
+    x, y = mean(cos(a) for a in angles), mean(sin(a) for a in angles)
+    if hypot(x, y) < 0.5:  # hours too scattered around the dial to have an average
+        return None
+    middle = atan2(y, x) / tau * 1440 % 1440
+    return middle, mean(abs((clock - middle + 720) % 1440 - 720) for clock in clocks)
 
 
 def regularity(days: Mapping[str, Any], today: date, tz: tzinfo) -> dict[str, Any]:
@@ -219,11 +233,11 @@ def regularity(days: Mapping[str, Any], today: date, tz: tzinfo) -> dict[str, An
         return {}
     result = {}
     for key in ("bed", "wake"):
-        clocks = [_clock(n[key], tz) for n in nights]
-        middle = mean(clocks)
-        usual = (round(middle) + 720) % 1440
+        if (average := _average_clock([_clock(n[key], tz) for n in nights])) is None:
+            return {}
+        usual = round(average[0]) % 1440
         result[key] = f"{usual // 60:02d}:{usual % 60:02d}"
-        result[f"{key}_varies_by"] = round(mean(abs(c - middle) for c in clocks))
+        result[f"{key}_varies_by"] = round(average[1])
     return result
 
 
