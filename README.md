@@ -2,8 +2,10 @@
 
 # Hygie
 
-[![Validation](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml/badge.svg)](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml)
-[![Licence MIT](https://img.shields.io/badge/licence-MIT-2f6f73)](LICENSE)
+[![Version](https://img.shields.io/github/v/release/Jrmysmallstep/hygie?label=version)](https://github.com/Jrmysmallstep/hygie/releases)
+[![Tests](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml/badge.svg)](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml)
+[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![Licence](https://img.shields.io/github/license/Jrmysmallstep/hygie?label=licence)](LICENSE)
 
 Hygie réunit les mesures de votre montre et de votre balance dans une seule carte, vous dit quel effort est raisonnable aujourd'hui et pourquoi, et peut faire rédiger un rapport par une IA si vous le souhaitez.
 
