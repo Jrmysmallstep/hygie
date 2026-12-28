@@ -1,6 +1,6 @@
-/* Carte Hygie 0.5.5 */
+/* Carte Hygie 0.5.6 */
 (() => {
-  const VERSION = '0.5.5';
+  const VERSION = '0.5.6';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['corps','Corps'],['activite','Activité'],['entrainement','Entraînement'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -239,14 +239,15 @@
     _rapport() {
       if (this._hass.states[this._own.ai]?.state !== 'on') return '';
       const s = this._hass.states[this._own.report], t = s?.attributes.text, at = t && new Date(s.state);
-      const btn = this._own.generate_report ? `<button class="act" data-gen${this._busy ? ' disabled' : ''}>${this._busy ? 'Rédaction…' : 'Actualiser'}</button>` : '';
+      if (this._err && s?.state !== this._errAt) this._err = '';
+      const busy = this._busy || s?.attributes.writing, btn = this._own.generate_report ? `<button class="act" data-gen${busy ? ' disabled' : ''}>${busy ? 'Rédaction…' : 'Actualiser'}</button>` : '';
       return this._sec('text-box-outline', KIND[s?.attributes.kind] || 'Rapport IA', `<p class="rap">${this._err ? esc(this._err.replace('Validation error: ', '')) : t ? esc(t) : 'Aucun rapport pour le moment.'}</p>${at && !isNaN(at) ? `<span class="s">Rédigé par IA ${at.toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit'})}. Ce n’est pas un avis médical.</span>` : ''}`, btn);
     }
     async _generate() {
       if (this._busy) return; this._busy = true; this._err = ''; this._render();
       try { await this._hass.callService('button', 'press', {entity_id:this._own.generate_report}, undefined, false); }
-      catch (e) { this._err = `Le rapport n’a pas pu être rédigé : ${e.message || 'erreur inconnue'}`; }
-      this._busy = false; this._render();
+      catch (e) { this._err = ({already_running:'Un rapport est déjà en cours de rédaction. Il s’affichera ici.', ai_timeout:'L’IA n’a pas répondu à temps. Réessaie dans quelques minutes.', no_model:'Choisis d’abord un modèle d’IA dans les réglages de Hygie.'})[e.translation_key] || `Le rapport n’a pas pu être rédigé : ${e.message || 'erreur inconnue'}`; }
+      this._errAt = this._hass.states[this._own.report]?.state; this._busy = false; this._render();
     }
     _activite() { const st = this._n('total_steps'), go = this._n('daily_step_goal'), d = this._n('total_distance'), du = this._s('total_distance')?.attributes.unit_of_measurement, im = this._min('total_intensity_minutes'), ig = this._min('intensity_goal');
       return this._sec('walk','Activité',`<div class="g">${this._m('total_steps','Pas',fmt(st),'',go ? `objectif ${fmt(go)}` : '',go && st != null ? [st/go*100,'calm'] : null)}${this._m('total_distance','Distance',fmt(d == null ? null : du === 'm' ? d/1000 : d,1),'km')}${this._m('floors_ascended','Étages montés',fmt(this._n('floors_ascended')))}${this._m('active_calories','Calories actives',fmt(this._n('active_calories')),'kcal')}${this._m('total_intensity_minutes','Minutes intensives',fmt(im),'min',ig ? `aujourd’hui, ${fmt(this._weeks().at(-1)?.v ?? im)} sur ${fmt(ig)} cette semaine` : '')}</div>`.replace('<div class="g"></div>','')+this._bars('steps','Pas',v => v >= 1000 ? `${fmt(v/1000,1)} k` : fmt(v),'calm',go)+this._weekBars(ig),'','activity'); }

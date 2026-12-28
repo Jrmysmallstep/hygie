@@ -35,6 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 type HygieConfigEntry = ConfigEntry[HygieCoordinator]
 
 RETRY_DELAY = timedelta(minutes=30)
+AI_TIMEOUT = 90  # seconds; an AI service can leave a request unanswered for ever
 MORNING_WINDOW = timedelta(hours=8)  # no morning report later than this
 MORNING_PATIENCE = timedelta(hours=6)  # then write without the night (watch not worn)
 WEEKLY_HOUR = 19
@@ -414,6 +415,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
     @callback
     def _start(self, kind: str, done: dict[str, Any]) -> None:
         self.generating = True
+        self.async_update_listeners()
         self.config_entry.async_create_background_task(
             self.hass, self._async_automatic(kind, done), f"hygie report {kind}"
         )
@@ -441,6 +443,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         if self.data.day.level is None:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_data")
         self.generating = True
+        self.async_update_listeners()
         try:
             await self._async_generate(REPORT_MANUAL)
         finally:
@@ -482,9 +485,12 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         if entity_id := options.get(CONF_AI_TASK_ENTITY):
             call["entity_id"] = entity_id
         try:
-            answer = await self.hass.services.async_call(
-                "ai_task", "generate_data", call, blocking=True, return_response=True
-            )
+            async with asyncio.timeout(AI_TIMEOUT):
+                answer = await self.hass.services.async_call(
+                    "ai_task", "generate_data", call, blocking=True, return_response=True
+                )
+        except TimeoutError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ai_timeout") from err
         except HomeAssistantError as err:
             if "entity_id" not in call and "preferred entity" in str(err):
                 raise ServiceValidationError(

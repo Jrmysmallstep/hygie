@@ -472,3 +472,24 @@ def test_bedroom_with_similar_nights_concludes_nothing():
         day["gain"] += 12 if day["room"] < 20.2 else 0
     found = bedroom(days, today)
     assert found["alike"] and "clear" not in found
+
+
+async def test_silent_ai_does_not_block_the_next_report(hass, person):
+    import asyncio
+
+    writing = []
+
+    async def generate(call):
+        writing.append(hass.states.get("sensor.hygie_alex_ai_report").attributes["writing"])
+        await asyncio.sleep(30)
+
+    hass.services.async_register("ai_task", "generate_data", generate, supports_response=SupportsResponse.ONLY)
+    entry = await setup(hass, person, reports=[])
+    entry.runtime_data.set_ai_enabled(True)
+    with patch("custom_components.hygie.coordinator.AI_TIMEOUT", 0.05):
+        for _ in range(2):
+            with pytest.raises(HomeAssistantError) as error:
+                await entry.runtime_data.async_generate_now()
+            assert error.value.translation_key == "ai_timeout"
+    assert writing == [True, True]
+    assert hass.states.get("sensor.hygie_alex_ai_report").attributes["writing"] is False

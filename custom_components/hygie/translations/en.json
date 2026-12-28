@@ -142,6 +142,9 @@
     },
     "no_model": {
       "message": "Choose an AI model first: Settings, Devices & services, Hygie, Configure."
+    },
+    "ai_timeout": {
+      "message": "The AI did not answer within 90 seconds. Try again in a few minutes."
     }
   }
 }

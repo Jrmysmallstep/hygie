@@ -87,7 +87,7 @@ class ReportSensor(HygieEntity, SensorEntity):
     """When the last AI report was written, with its text."""
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _unrecorded_attributes = frozenset({"text", "kind", "insights"})
+    _unrecorded_attributes = frozenset({"text", "kind", "insights", "writing"})
 
     @property
     def native_value(self) -> datetime | None:
@@ -97,7 +97,10 @@ class ReportSensor(HygieEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         report = self.coordinator.report or {}
-        return {"text": report.get("text"), "kind": report.get("kind"), "insights": report.get("insights", {})}
+        return {
+            "text": report.get("text"), "kind": report.get("kind"), "insights": report.get("insights", {}),
+            "writing": self.coordinator.generating,
+        }
 
 
 class NumberSensor(HygieEntity, SensorEntity):
