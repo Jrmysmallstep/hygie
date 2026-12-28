@@ -19,12 +19,12 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 | **Ma journée** | Frise des dernières 24 heures : sommeil, séances, récupération, stress et leur effet sur la Body Battery |
 | **Rapport** | Le texte de l'IA, si vous l'activez |
 | **Ma normale** | Pouls, VFC, respiration, oxygène, sommeil et stress comparés à vos 4 dernières semaines |
+| **Corps** | Poids, masse grasse et musculaire, évolution sur 30 jours |
 | **Activité** | Pas, distance, étages, calories, minutes intensives par semaine |
 | **Cœur et oxygène** | Pouls, oxymètre, respiration, tension, âge vasculaire |
 | **Sommeil** | Score, durée, phases, stress au fil de la nuit, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
 | **Stress** | Répartition du jour et tendance sur 4 semaines |
 | **Entraînement** | Statut, VFC, VO₂ max, âge physique, charge et équilibre de charge |
-| **Corps** | Poids, masse grasse et musculaire, évolution sur 30 jours |
 | **Dernières séances** | Durée, distance et pouls moyen |
 
 Un bloc sans donnée disparaît : la carte s'adapte à votre matériel.
@@ -83,7 +83,7 @@ title: Santé
 |---|---|---|
 | `title` | Titre de la carte | `Santé` |
 | `profile` | Capteur « Forme du jour » de la personne à afficher | La première trouvée |
-| `sections` | Blocs à afficher, dans l'ordre : `forme`, `journee`, `rapport`, `normale`, `sommeil`, `coeur`, `stress`, `activite`, `entrainement`, `corps`, `seances` | Tous |
+| `sections` | Blocs à afficher, dans l'ordre : `forme`, `journee`, `rapport`, `normale`, `sommeil`, `coeur`, `stress`, `corps`, `activite`, `entrainement`, `seances` | Tous |
 | `show_graphs` | Affiche la frise et les graphiques | `true` |
 | `background_mode` | `glass` (translucide) ou `theme` | `glass` |
 
