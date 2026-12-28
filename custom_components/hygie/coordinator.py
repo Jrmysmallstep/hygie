@@ -337,8 +337,10 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         except Exception:  # noqa: BLE001 - a trend is a bonus, never a reason to fail
             _LOGGER.debug("Weight history unavailable", exc_info=True)
             return None
-        means = [row["mean"] for row in stats.get(entity_id, []) if row.get("mean") is not None]
-        trend = round(means[-1] - means[0], 1) if len(means) >= 2 else None
+        rows = [row for row in stats.get(entity_id, []) if row.get("mean") is not None]
+        # Two days of history say nothing about a month.
+        enough = rows and rows[-1]["start"] - rows[0]["start"] >= 7 * 86400
+        trend = round(rows[-1]["mean"] - rows[0]["mean"], 1) if enough else None
         self._trend = (now, entity_id, trend)
         return trend
 

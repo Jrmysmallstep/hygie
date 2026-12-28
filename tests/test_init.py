@@ -462,3 +462,13 @@ async def test_late_riser_gets_the_report_on_waking(hass, person, ai, freezer):
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done(wait_background_tasks=True)
     assert len(ai) == 1
+
+
+def test_bedroom_with_similar_nights_concludes_nothing():
+    from custom_components.hygie.history import bedroom
+
+    today, days = nights(28, lambda b: 19 if b == 3 else 20 + b % 2 * 0.5)
+    for day in days.values():
+        day["gain"] += 12 if day["room"] < 20.2 else 0
+    found = bedroom(days, today)
+    assert found["alike"] and "clear" not in found

@@ -38,4 +38,4 @@ def test_no_data():
 def test_week_and_bad_entries():
     raw = [session(10, activityTrainingLoad=50), session(100), session(200), {"startTime": "?"}, None]
     day = analyse({"sleep_score": 70}, parse_sessions(raw, UTC), NOW)
-    assert (day.sessions_7d, day.minutes_7d, day.load_7d, day.days_since_session) == (2, 120, 50, 0)
+    assert (day.sessions_7d, day.minutes_7d, day.load_7d, day.days_since_session) == (2, 120, 50, 1)  # yesterday evening

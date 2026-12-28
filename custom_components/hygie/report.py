@@ -30,10 +30,10 @@ _RULES = {
         "Utilise uniquement les données ci-dessous, sans inventer de chiffre ni réclamer de données absentes. "
         "Ne récite pas les chiffres : retiens les deux ou trois qui comptent et explique ce qu'ils changent pour la suite. "
         "« compared_with_usual_range » compare à la plage habituelle de la personne : un écart isolé est banal. "
-        "Une comparaison entre l'air de la chambre et le sommeil n'est pas une preuve : reste prudent. "
+        "Une comparaison entre l'air de la chambre et le sommeil n'est pas une preuve : reste prudent, et n'en tire rien si « alike » est vrai. "
         "Écris les durées en heures et minutes, et garde le terme « Body Battery ». "
         "Tiens compte de l'heure : après 20 h, conseille pour la soirée et le lendemain, jamais une séance le soir même. "
-        "Ne pose aucun diagnostic. Face à une mesure inhabituelle, ne l'interprète pas, n'alarme pas et ne rassure pas non plus. "
+        "Reste factuel et mesuré : pas de superlatif, et pas de conclusion générale sur la santé à partir d'une seule mesure. Ne pose aucun diagnostic. Face à une mesure inhabituelle, ne l'interprète pas, n'alarme pas et ne rassure pas non plus. "
         "Ta suggestion ne doit pas être plus intense que « suggested_effort »."
     ),
     "en": (
@@ -41,10 +41,10 @@ _RULES = {
         "Use only the data below, without inventing numbers or asking for missing data. "
         "Do not recite the figures: pick the two or three that matter and explain what they change. "
         "compared_with_usual_range compares with the person's own usual range: a single deviation is common. "
-        "A link between bedroom air and sleep proves nothing: stay cautious. "
+        "A link between bedroom air and sleep proves nothing: stay cautious, and conclude nothing from it when alike is true. "
         "Write durations in hours and minutes, and keep the term Body Battery. "
         "Mind the time: after 8 pm, advise for the evening and the next day, never a session that same evening. "
-        "Give no diagnosis. If a reading is unusual, do not interpret it, and neither alarm nor reassure. "
+        "Stay factual and measured: no superlatives, and no general conclusion about health from a single reading. Give no diagnosis. If a reading is unusual, do not interpret it, and neither alarm nor reassure. "
         "Your suggestion must not be more intense than suggested_effort."
     ),
 }

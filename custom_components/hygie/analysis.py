@@ -93,7 +93,9 @@ def analyse(
         day.minutes_7d = round(sum(s.minutes for s in week))
         day.load_7d = round(sum(s.load or 0 for s in week))
         if sessions:
-            day.days_since_session = max(0, (now - sessions[0].start).days)
+            # Calendar days, as people count them.
+            last = sessions[0].start.astimezone(now.tzinfo).date()
+            day.days_since_session = max(0, (now.date() - last).days)
 
     base = next(
         (

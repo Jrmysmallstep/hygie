@@ -246,6 +246,10 @@ def bedroom(days: Mapping[str, Any], today: date, name: str = "temperature") -> 
     groups = {"low": nights[:half], "high": nights[-half:]}
     for group_name, group in groups.items():
         result[group_name] = {"average": round(mean(d[field] for d in group), 1)}
+    # The extremes can differ while most nights are alike: then the halves prove nothing.
+    alike = result["high"]["average"] - result["low"]["average"] < spread
+    if alike:
+        result["alike"] = True
     for key in ("sleep", "gain"):
         low, high = ([d[key] for d in g if d.get(key) is not None] for g in groups.values())
         if min(len(low), len(high)) < 6:
@@ -253,6 +257,6 @@ def bedroom(days: Mapping[str, Any], today: date, name: str = "temperature") -> 
         result["low"][key], result["high"][key] = round(mean(low)), round(mean(high))
         error = (stdev(low) ** 2 / len(low) + stdev(high) ** 2 / len(high)) ** 0.5
         # Two standard errors: below that, the gap is likely noise.
-        if error and abs(mean(low) - mean(high)) >= 2 * error:
+        if not alike and error and abs(mean(low) - mean(high)) >= 2 * error:
             result.setdefault("clear", []).append(key)
     return result

@@ -112,7 +112,7 @@ Hygie calcule votre plage habituelle sur les quatre dernières semaines (moyenne
 Dans **Hygie > Configurer**, choisissez un capteur de température, un capteur d'humidité, ou les deux. Hygie compare alors vos nuits les plus fraîches aux plus chaudes, et les plus sèches aux plus humides : durée de sommeil et gain de Body Battery.
 
 - Les nuits passées sont reprises des statistiques de Home Assistant, si les capteurs en ont.
-- Il faut 14 nuits, et au moins 1 °C ou 5 points d'humidité d'écart. Hygie ne parle de différence que si elle dépasse le bruit habituel des mesures.
+- Il faut 14 nuits, et au moins 1 °C ou 5 points d'humidité d'écart. Si la plupart de vos nuits se ressemblent, elle le dit. Elle ne parle de différence que si elle dépasse le bruit habituel des mesures.
 - C'est une comparaison, pas une preuve : la saison, les horaires ou le sport jouent aussi.
 - Sans capteur choisi, rien n'apparaît. La donnée est décochée par défaut pour l'IA.
 
