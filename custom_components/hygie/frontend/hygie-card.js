@@ -1,6 +1,6 @@
-/* Hygie card 0.9.0 */
+/* Hygie card 0.9.1 */
 (() => {
-  const VERSION = '0.9.0';
+  const VERSION = '0.9.1';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['corps','Corps'],['activite','Activité'],['entrainement','Entraînement'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -108,7 +108,9 @@
   .m .v.txt{font-size:18px;line-height:1.5}
   .m .bar{height:5px;margin-top:4px}
   .tl{position:relative;margin-top:2px}
-  .tl .curve{height:64px;width:100%;display:block;margin-bottom:4px;overflow:visible}
+  .bb{display:grid;gap:26px;margin-bottom:8px}.bb .plot{position:relative;height:104px;touch-action:pan-y}.bb svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+  .bb u{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--fg) 26%,transparent);text-decoration:none;font-size:11px;line-height:1;color:var(--fg2)}.bb u span{position:absolute;left:0;bottom:3px}
+  .bb .pt{position:absolute;width:9px;height:9px;margin:-4.5px;box-sizing:border-box;border-radius:50%;background:var(--fg);pointer-events:none}.bb .pt b{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:14px;line-height:1;font-weight:780;font-variant-numeric:tabular-nums}.bb .pt.l b{left:0;transform:none}.bb .pt.r b{left:auto;right:0;transform:none}
   .tl .chips{position:relative;height:36px}
   .tl .chip{position:absolute;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:9px;background:color-mix(in srgb,var(--c) 30%,transparent);font-size:12px;font-weight:700;white-space:nowrap}
   .tl .chip::after{content:"";position:absolute;left:50%;top:100%;height:8px;width:2px;background:var(--c)}
@@ -143,7 +145,7 @@
   .body .g{grid-template-columns:repeat(2,minmax(0,1fr))}
   .empty{font-size:14px;line-height:1.55;color:var(--fg2)}
   [data-e]:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px;border-radius:6px}
-  @container card (min-width:900px){.cols{columns:2;column-gap:0;column-rule:1px solid var(--line);border-top:1px solid var(--line)}.cols section{border-top:0}.rap{columns:auto;max-width:90ch}}
+  @container card (min-width:900px){.bb .plot{height:140px}.cols{columns:2;column-gap:0;column-rule:1px solid var(--line);border-top:1px solid var(--line)}.cols section{border-top:0}.rap{columns:auto;max-width:90ch}}
   @container card (min-width:1400px){.cols{columns:3}}
   @container(max-width:560px){section>.in{padding:16px}.us>div{grid-template-columns:minmax(0,164px) minmax(0,1fr) 88px;gap:8px}.hero{grid-template-columns:1fr;gap:18px}.hero>.ring{justify-self:center}.say{text-align:center}.rings,.tags{justify-content:center}.g{grid-template-columns:repeat(2,minmax(0,1fr))}.body{grid-template-columns:1fr;gap:16px}.phrase{font-size:19px}.wd{display:none!important}}`;
 
@@ -155,7 +157,7 @@
       this.shadowRoot.addEventListener('pointerout', e => { const c = e.target.closest?.('[data-line]')?.parentNode.querySelector('[data-cap]'); if (c?.dataset.html && e.pointerType === 'mouse') c.innerHTML = c.dataset.html; });
       this.shadowRoot.addEventListener('click', open);
       this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { if (e.target.closest?.('[data-e]')) e.preventDefault(); open(e); } }); }
-    _read(ev) { const g = ev.target.closest?.('[data-line]'); if (!g) return; const cap = g.parentNode.querySelector('[data-cap]'); cap.dataset.html ??= cap.innerHTML; const b = g.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * 300; cap.innerHTML = `<b>${esc(JSON.parse(g.dataset.line).reduce((a, p) => Math.abs(p[0] - x) < Math.abs(a[0] - x) ? p : a)[1])}</b>`; }
+    _read(ev) { const g = ev.target.closest?.('[data-line]'); if (!g) return; const cap = g.parentNode.querySelector('[data-cap]'); if (!cap) return; cap.dataset.html ??= cap.innerHTML; const b = g.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * 300; cap.innerHTML = `<b>${esc(JSON.parse(g.dataset.line).reduce((a, p) => Math.abs(p[0] - x) < Math.abs(a[0] - x) ? p : a)[1])}</b>`; }
     static getStubConfig() { speak(document.querySelector?.('home-assistant')?.hass); return {title:t('Santé')}; }
     static getConfigForm() { speak(document.querySelector?.('home-assistant')?.hass); return {schema:[{name:'title',selector:{text:{}}},{name:'sections',selector:{select:{multiple:true,options:SECTIONS.map(([value,label])=>({value,label:t(label)}))}}},{name:'profile',selector:{entity:{integration:'hygie',domain:'sensor',device_class:'enum'}}},{name:'show_graphs',default:true,selector:{boolean:{}}},{name:'background_mode',selector:{select:{options:[{value:'glass',label:t('Verre')},{value:'theme',label:t('Fond du thème')}]}}}],
       computeLabel:s=>t({title:'Titre',sections:'Sections affichées',profile:'Personne (capteur Forme du jour)',show_graphs:'Graphiques et frise',background_mode:'Fond'}[s.name]||s.name)}; }
@@ -289,13 +291,27 @@
         const p = e.type === 'activity' && l.findLast(x => x.type === 'activity');
         if (p && p.sport === e.sport && e.s - p.f <= 9e5) { p.f = Math.max(p.f, e.f); p.minutes += e.minutes; p.n = (p.n || 1) + 1; if (e.impact) p.impact = (p.impact || 0) + e.impact; } else l.push(e);
         return l; }, []);
-      const bb = (this._bb || []).filter(x => x.t >= t0); if (!ev.length && bb.length < 3) return '';
+      // The value known when the period starts is kept, placed at its left edge.
+      const all = this._bb || [], from = all.findLastIndex(x => x.t <= t0), bb = all.slice(Math.max(from, 0)).map(x => ({...x, t:Math.max(x.t, t0)})); if (!ev.length && bb.length < 3) return '';
       const ic = e => e.type === 'activity' ? (SPORT.find(x => x[0].test(String(e.sport || '').toLowerCase())) || [0, 'run'])[1] : e.k[1];
       let last = -99; const chips = [...ev].filter(e => e.impact || e.type === 'activity').sort((a, b) => a.s - b.s).filter(e => { const x = pc((Math.max(e.s, t0) + Math.min(e.f, end)) / 2); if (e.type !== 'activity' && (x < 6 || x > 94) || x - last < 9) return false; last = e.x = x; return true; });
       let ln = -99; for (const e of chips) { e.wide = e.x - ln < 21; if (!e.wide) ln = e.x; };
       const hours = []; const h = new Date(t0); h.setMinutes(0, 0, 0); for (let i = 1; i <= 24; i++) { const at = +h + i * 36e5, hr = new Date(at).getHours(); if (hr % 6 === 0 && pc(at) > 3 && pc(at) < 90) hours.push(`<span${pc(at) > 74 ? ' class="wd"' : ''} style="left:${pc(at)}%">${hr === 0 ? L('minuit', 'midnight') : hr === 12 ? L('midi', 'noon') : H12 ? (hr < 12 ? `${hr} AM` : `${hr - 12} PM`) : L(`${hr} h`, `${String(hr).padStart(2, '0')}:00`)}</span>`); }
-      const y = v => 60 - v / 100 * 54, p = bb.map(x => `${(pc(x.t) * 3).toFixed(1)},${y(x.v).toFixed(1)}`), used = [...new Set(ev.map(e => e.type))];
-      return `<section><div class="in"><div class="h"><span class="ic" style="--c:var(--cold)">${icon('timeline-clock-outline')}</span>${t('Ma journée')}<span class="r">${L('dernières 24 heures', 'last 24 hours')}</span></div><div class="tl">${bb.length > 2 ? `<div class="gr"><div class="cap"><span>Body Battery</span><span>${L('entre', 'between')} <b>${fmt(Math.min(...bb.map(x => x.v)))}</b> ${L('et', 'and')} <b>${fmt(Math.max(...bb.map(x => x.v)))}</b></span></div></div><svg class="curve" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Body Battery, ${fmt(bb[0].v)} ${L('à', 'to')} ${fmt(bb.at(-1).v)}"><polygon points="${p[0].split(',')[0]},64 ${p.join(' ')} 300,64" fill="var(--fg2)" opacity=".16"/><polyline points="${p.join(' ')}" fill="none" stroke="var(--fg2)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` : ''}${chips.length ? `<div class="chips">${chips.map(e => `<span class="chip${e.wide ? ' wd' : ''}" style="left:${e.type === 'activity' ? `clamp(20px,${e.x}%,calc(100% - 21px))` : `${e.x}%`};--c:var(--${e.k[0]})">${icon(ic(e))}${e.n ? `×${e.n} ` : ''}${e.impact ? `${e.impact > 0 ? '+' : '−'}${Math.abs(e.impact)}` : ''}</span>`).join('')}</div>` : ''}<div class="track">${ev.map(e => { const a = pc(e.s), w = Math.max(pc(e.f) - pc(e.s), 0); return `<i${e.type === 'activity' ? ' class="act1"' : ''} style="left:${e.type === 'activity' ? `min(${a}%,calc(100% - 24px))` : `${a}%`};width:${w}%;--c:var(--${e.k[0]})" title="${e.n ? `${e.n} ${L('séances', 'workouts')}, ${hm(e.minutes)}` : t(e.k[2])}, ${hhmm(e.s)} ${L('à', 'to')} ${hhmm(e.f)}">${w > 5 ? icon(ic(e)) : ''}</i>`; }).join('')}<span class="now"></span></div><div class="hours">${hours.join('')}<span class="end">${L('maintenant', 'now')}</span></div></div><div class="leg">${used.map(k => `<span style="--c:var(--${K[k][0]})">${t(K[k][2])} <b>${hm(k === 'sleep' ? ev.filter(e => e.type === k).sort((a, b) => a.s - b.s).at(-1).minutes : ev.filter(e => e.type === k).reduce((n, e) => n + (e.n ? e.minutes : (Math.min(e.f, end) - Math.max(e.s, t0)) / 6e4), 0))}</b></span>`).join('')}${chips.some(e => e.impact) ? `<span class="nb">${L('+ / − : effet sur la Body Battery', '+ / −: effect on Body Battery')}</span>` : ''}</div></div></section>`;
+      const p = bb.map(x => `${(pc(x.t) * 3).toFixed(1)},${100 - x.v}`), used = [...new Set(ev.map(e => e.type))];
+      return `<section><div class="in"><div class="h"><span class="ic" style="--c:var(--cold)">${icon('timeline-clock-outline')}</span>${t('Ma journée')}<span class="r">${L('dernières 24 heures', 'last 24 hours')}</span></div><div class="tl">${this._battery(bb, p, pc)}${chips.length ? `<div class="chips">${chips.map(e => `<span class="chip${e.wide ? ' wd' : ''}" style="left:${e.type === 'activity' ? `clamp(20px,${e.x}%,calc(100% - 21px))` : `${e.x}%`};--c:var(--${e.k[0]})">${icon(ic(e))}${e.n ? `×${e.n} ` : ''}${e.impact ? `${e.impact > 0 ? '+' : '−'}${Math.abs(e.impact)}` : ''}</span>`).join('')}</div>` : ''}<div class="track">${ev.map(e => { const a = pc(e.s), w = Math.max(pc(e.f) - pc(e.s), 0); return `<i${e.type === 'activity' ? ' class="act1"' : ''} style="left:${e.type === 'activity' ? `min(${a}%,calc(100% - 24px))` : `${a}%`};width:${w}%;--c:var(--${e.k[0]})" title="${e.n ? `${e.n} ${L('séances', 'workouts')}, ${hm(e.minutes)}` : t(e.k[2])}, ${hhmm(e.s)} ${L('à', 'to')} ${hhmm(e.f)}">${w > 5 ? icon(ic(e)) : ''}</i>`; }).join('')}<span class="now"></span></div><div class="hours">${hours.join('')}<span class="end">${L('maintenant', 'now')}</span></div></div><div class="leg">${used.map(k => `<span style="--c:var(--${K[k][0]})">${t(K[k][2])} <b>${hm(k === 'sleep' ? ev.filter(e => e.type === k).sort((a, b) => a.s - b.s).at(-1).minutes : ev.filter(e => e.type === k).reduce((n, e) => n + (e.n ? e.minutes : (Math.min(e.f, end) - Math.max(e.s, t0)) / 6e4), 0))}</b></span>`).join('')}${chips.some(e => e.impact) ? `<span class="nb">${L('+ / − : effet sur la Body Battery', '+ / −: effect on Body Battery')}</span>` : ''}</div></div></section>`;
+    }
+    _battery(bb, p, pc) {
+      if (bb.length < 3) return '';
+      const v = bb.map(x => x.v), lo = Math.min(...v), hi = Math.max(...v), x0 = p[0].split(',')[0], marks = [];
+      for (const i of [bb.length - 1, v.indexOf(hi), v.lastIndexOf(lo)]) if (!marks.some(m => Math.abs(pc(bb[m].t) - pc(bb[i].t)) < 8)) marks.push(i);
+      const cap = b => `${L('entre', 'between')} ${b(fmt(lo))} ${L('et', 'and')} ${b(fmt(hi))}`;
+      // The area takes the colour of the level at that moment, with a short blend where 60 or 30 is crossed.
+      const level = z => z >= 60 ? 'calm' : z >= 30 ? 'level1' : 'level3', stops = [[pc(bb[0].t), v[0]]];
+      bb.slice(1).forEach((b, i) => { const a = bb[i], x = pc(a.t), w = pc(b.t) - x;
+        for (const m of b.v > a.v ? [30, 60] : [60, 30]) if ((a.v >= m) !== (b.v >= m)) { const at = x + w * (m - a.v) / (b.v - a.v), up = b.v > a.v; stops.push([at - 1, up ? m - 1 : m], [at + 1, up ? m : m - 1]); }
+        stops.push([x + w, b.v]); });
+      stops.sort((a, b) => a[0] - b[0]);
+      return `<div class="bb"><div class="gr"><div class="cap"><span>Body Battery</span><span data-cap>${cap(n => `<b>${n}</b>`)}</span></div></div><div class="plot" role="img" aria-label="Body Battery, ${cap(n => n)}, ${L('maintenant', 'now')} ${fmt(v.at(-1))}" data-line="${esc(JSON.stringify(bb.map(x => [Math.round(pc(x.t) * 3), `${clockAt(x.t)}${L(' :', ':')} ${fmt(x.v)}`])))}">${[100, 50].map(n => `<u style="top:${100 - n}%"><span>${n}</span></u>`).join('')}<svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bb" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="300" y2="0">${stops.map(([at, z]) => `<stop offset="${clamp(at, 0, 100).toFixed(2)}%" stop-color="var(--${level(z)})"/>`).join('')}</linearGradient></defs><polygon points="${x0},100 ${p.join(' ')} 300,100" fill="url(#bb)" opacity=".7"/><polyline points="${p.join(' ')}" fill="none" stroke="var(--fg)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>${marks.map(i => { const x = pc(bb[i].t); return `<span class="pt${x < 3 ? ' l' : x > 97 ? ' r' : ''}" style="left:${x}%;top:${100 - v[i]}%"><b>${fmt(v[i])}</b></span>`; }).join('')}</div></div>`;
     }
     _update() {
       const v = this._attr('version'); if (!v || v === VERSION) return '';
