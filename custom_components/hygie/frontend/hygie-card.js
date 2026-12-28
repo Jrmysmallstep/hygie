@@ -1,6 +1,6 @@
-/* Carte Hygie 0.5.4 */
+/* Carte Hygie 0.5.5 */
 (() => {
-  const VERSION = '0.5.4';
+  const VERSION = '0.5.5';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['activite','Activité'],['entrainement','Entraînement'],['corps','Corps'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -86,7 +86,7 @@
   .bars div span{font-variant-numeric:tabular-nums;white-space:nowrap}.bars div em{font-style:normal;align-self:end}
   .bars u{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--fg) 38%,transparent);bottom:calc(18px + (100% - 34px) * var(--g));pointer-events:none}
   .line svg{width:100%;height:58px;display:block;overflow:visible;touch-action:pan-y}
-  .s{font-size:12px;color:var(--fg2)}.h .r.sy{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--fg2);cursor:pointer;--mdc-icon-size:15px}
+  .bars s{text-decoration:none;color:var(--fg2);text-align:center;align-self:end}.s{font-size:12px;color:var(--fg2)}.h .r.sy{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--fg2);cursor:pointer;--mdc-icon-size:15px}
   .leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--fg2)}.leg b{color:var(--fg);font-weight:700}
   .leg span.nb::before{display:none}.leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}
   .row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
@@ -107,10 +107,10 @@
       const open = ev => { if (ev.target.closest?.('[data-gen]')) { if (ev.type === 'click') this._generate(); return; } const el = ev.target.closest?.('[data-e]'); if (el?.dataset.e) this.dispatchEvent(new CustomEvent('hass-more-info', {bubbles:true, composed:true, detail:{entityId:el.dataset.e}})); };
       this.shadowRoot.addEventListener('pointermove', e => this._read(e));
       this.shadowRoot.addEventListener('pointerdown', e => this._read(e));
-      this.shadowRoot.addEventListener('pointerout', e => { const c = e.target.closest?.('[data-line]')?.parentNode.querySelector('[data-cap]'); if (c && e.pointerType === 'mouse') c.textContent = c.dataset.cap; });
+      this.shadowRoot.addEventListener('pointerout', e => { const c = e.target.closest?.('[data-line]')?.parentNode.querySelector('[data-cap]'); if (c?.dataset.html && e.pointerType === 'mouse') c.innerHTML = c.dataset.html; });
       this.shadowRoot.addEventListener('click', open);
       this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { if (e.target.closest?.('[data-e]')) e.preventDefault(); open(e); } }); }
-    _read(ev) { const g = ev.target.closest?.('[data-line]'); if (!g) return; const cap = g.parentNode.querySelector('[data-cap]'), b = g.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * 300; cap.innerHTML = `<b>${esc(JSON.parse(g.dataset.line).reduce((a, p) => Math.abs(p[0] - x) < Math.abs(a[0] - x) ? p : a)[1])}</b>`; }
+    _read(ev) { const g = ev.target.closest?.('[data-line]'); if (!g) return; const cap = g.parentNode.querySelector('[data-cap]'); cap.dataset.html ??= cap.innerHTML; const b = g.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * 300; cap.innerHTML = `<b>${esc(JSON.parse(g.dataset.line).reduce((a, p) => Math.abs(p[0] - x) < Math.abs(a[0] - x) ? p : a)[1])}</b>`; }
     static getStubConfig() { return {title:'Santé'}; }
     static getConfigForm() { return {schema:[{name:'title',selector:{text:{}}},{name:'sections',selector:{select:{multiple:true,options:SECTIONS.map(([value,label])=>({value,label}))}}},{name:'profile',selector:{entity:{integration:'hygie',domain:'sensor',device_class:'enum'}}},{name:'show_graphs',default:true,selector:{boolean:{}}},{name:'background_mode',selector:{select:{options:[{value:'glass',label:'Verre'},{value:'theme',label:'Fond du thème'}]}}}],
       computeLabel:s=>({title:'Titre',sections:'Sections affichées',profile:'Personne (capteur Forme du jour)',show_graphs:'Graphiques et frise',background_mode:'Fond'}[s.name]||s.name)}; }
@@ -154,8 +154,8 @@
       const by = Object.fromEntries(this._days.map(x => [x.d, x])), l = [];
       for (let i = 6; i >= 0; i--) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); l.push({d, v: by[this._iso(d)]?.[k]}); }
       const v = l.map(x => x.v).filter(x => x != null); if (v.length < 2) return '';
-      const max = Math.max(...v, goal || 0) || 1, past = l.slice(0, 6).map(x => x.v).filter(x => x != null), avg = past.reduce((a, b) => a + b, 0) / (past.length || 1);
-      return `<div class="gr" style="--c:var(--${color})"><div class="cap"><span>${label}, 7 derniers jours</span><span>moyenne <b>${show(avg)}</b></span></div><div class="bars" role="img" aria-label="${label} : ${l.map(x => `${x.d.toLocaleDateString('fr-FR', {weekday:'long'})} ${x.v == null ? 'pas de donnée' : show(x.v)}`).join(', ')}">${goal ? `<u style="--g:${goal / max}"></u>` : ''}${l.map((x, i) => `<div${i === 6 ? ' class="on"' : ''}><span>${x.v == null ? '' : show(x.v)}</span><i style="--h:${x.v == null ? 0 : clamp(x.v / max * 100, 0, 100)}%"></i><em>${x.d.toLocaleDateString('fr-FR', {weekday:'short'}).replace('.', '')}</em></div>`).join('')}</div></div>`;
+      const max = Math.max(...v, goal || 0) || 1, past = l.slice(0, k === 'sleep' ? 7 : 6).map(x => x.v).filter(x => x != null), avg = past.reduce((a, b) => a + b, 0) / (past.length || 1);
+      return `<div class="gr" style="--c:var(--${color})"><div class="cap"><span>${label}, 7 derniers jours</span><span>moyenne <b>${show(avg)}</b></span></div><div class="bars" role="img" aria-label="${label} : ${l.map(x => `${x.d.toLocaleDateString('fr-FR', {weekday:'long'})} ${x.v == null ? 'pas de donnée' : show(x.v)}`).join(', ')}">${goal ? `<u style="--g:${goal / max}"></u>` : ''}${l.map((x, i) => `<div${i === 6 ? ' class="on"' : ''}><span>${x.v == null ? '' : show(x.v)}</span>${x.v == null ? '<s>–</s>' : `<i style="--h:${clamp(x.v / max * 100, 0, 100)}%"></i>`}<em>${x.d.toLocaleDateString('fr-FR', {weekday:'short'}).replace('.', '')}</em></div>`).join('')}</div></div>`;
     }
     _line(k, label, unit, color) {
       const d = this._days.filter(x => x[k] != null); if (d.length < 4) return '';
