@@ -9,7 +9,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **0.7.1**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **0.8.0**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -20,11 +20,11 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 | **Rapport** | Le texte de l'IA, si vous l'activez |
 | **Ma normale** | Pouls, VFC, respiration, oxygène, sommeil et stress comparés à vos 4 dernières semaines |
 | **Corps** | Poids, masse grasse et musculaire, évolution sur 30 jours |
-| **Activité** | Pas, distance, étages, calories, minutes intensives par semaine |
+| **Activité** | Pas, distance, étages, calories, temps sédentaire et actif, minutes modérées et intenses par semaine |
 | **Cœur et oxygène** | Pouls, oxymètre, respiration, tension, âge vasculaire |
 | **Sommeil** | Score, durée, phases, stress au fil de la nuit, calme de la nuit, pic de VFC, siestes, température de la peau, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
 | **Stress** | Répartition du jour et tendance sur 4 semaines |
-| **Entraînement** | Statut, VFC, VO₂ max, âge physique, charge et équilibre de charge |
+| **Entraînement** | Statut, VFC, VO₂ max, âge physique réel et atteignable, acclimatation à la chaleur et à l'altitude, charge et équilibre de charge |
 | **Dernières séances** | Durée, distance et pouls moyen |
 
 Un bloc sans donnée disparaît : la carte s'adapte à votre matériel.

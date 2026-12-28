@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "hygie"
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONF_GARMIN_DEVICE = "garmin_device"
@@ -49,6 +49,7 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
     ),
     "training": (
         "training_status", "vo2_max", "vo2_max_cycling", "endurance_score", "fitness_age",
+        "achievable_fitness_age",
     ),
     "body": (
         "weight", "fat_ratio", "muscle_mass", "vascular_age", "pulse_wave_velocity",

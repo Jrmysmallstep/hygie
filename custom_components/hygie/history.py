@@ -8,12 +8,12 @@ from statistics import mean, stdev
 from typing import Any
 
 HISTORY_DAYS = 28
-DAY_VERSION = 3  # raise it to read the past days again when parse_day keeps more
+DAY_VERSION = 4  # raise it to read the past days again when parse_day keeps more
 EVENT_TYPES = {
     "SLEEP": "sleep", "NAP": "nap", "ACTIVITY": "activity", "RECOVERY": "recovery", "STRESS": "stress",
 }
 # Common name -> AI category it belongs to.
-TRENDS = {"steps": "activity", "sleep": "sleep", "rhr": "heart", "stress": "stress"}
+TRENDS = {"steps": "activity", "sleep": "sleep", "rhr": "heart", "stress": "stress", "sedentary_minutes": "activity"}
 
 
 def _number(value: Any) -> int | None:
@@ -50,6 +50,7 @@ def parse_day(answer: Any) -> dict[str, Any]:
         return {}
     events = parse_events(raw.get("bodyBatteryActivityEventList"))
     moderate, vigorous = _number(raw.get("moderateIntensityMinutes")), _number(raw.get("vigorousIntensityMinutes"))
+    sedentary = _number(raw.get("sedentarySeconds"))
     day = {
         "steps": _number(raw.get("totalSteps")),
         "steps_goal": _number(raw.get("dailyStepGoal")),
@@ -59,6 +60,8 @@ def parse_day(answer: Any) -> dict[str, Any]:
         "bb_low": _number(raw.get("bodyBatteryLowestValue")),
         # Garmin counts a vigorous minute twice towards the weekly goal.
         "intensity": None if moderate is None and vigorous is None else (moderate or 0) + 2 * (vigorous or 0),
+        "vigorous": vigorous,
+        "sedentary_minutes": None if sedentary is None else round(sedentary / 60),
         "spo2": _number(raw.get("averageSpo2")),
         "resp": _number(raw.get("avgWakingRespirationValue")),
         "sleep": sum(e["minutes"] for e in events if e["type"] == "sleep") or None,

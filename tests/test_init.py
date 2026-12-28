@@ -556,3 +556,14 @@ async def test_sync_reminder_once_and_only_if_worn(hass, person, freezer):
     assert [await at(m) for m in ("12 07:55", "12 08:05", "12 09:00")] == [0, 1, 1]
     hass.states.async_set(reg.entity_id, "2026-05-13T05:00:00+00:00")
     assert await at("13 08:05") == 1  # the night is there
+
+
+def test_intensity_and_sedentary_time_are_kept():
+    from custom_components.hygie.history import parse_day, trends
+
+    day = parse_day(summary("2026-05-11", sedentarySeconds=32220))
+    assert (day["intensity"], day["vigorous"], day["sedentary_minutes"]) == (50, 20, 537)
+    today, days = nights(28)
+    for d in days.values():
+        d["sedentary_minutes"] = 540
+    assert trends(days, today, {"activity"})["sedentary_minutes"]["last_7_days_average"] == 540
