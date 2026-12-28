@@ -53,7 +53,7 @@
         },
         "data_description": {
           "ai_task_entity": "À choisir pour utiliser l’IA, sauf si un modèle préféré est déjà défini dans Home Assistant.",
-          "morning_time": "Le rapport attend la synchronisation de la nuit, pendant deux heures au plus.",
+          "morning_time": "Heure au plus tôt. Si vous vous levez plus tard, le rapport attend votre nuit, pendant six heures au plus.",
           "notify_entity": "Le texte peut s’afficher sur l’écran verrouillé du téléphone.",
           "categories": "Décochez ce que l’IA ne doit pas recevoir. Le poids est décoché par défaut.",
           "reports": "Vous pourrez aussi demander un rapport à tout moment avec le bouton « Rédiger un rapport ».",

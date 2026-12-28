@@ -123,7 +123,7 @@ Dans **Hygie > Configurer**, choisissez un capteur de température, un capteur d
 1. **Hygie > Configurer** : choisissez le modèle, les données transmises et les rapports voulus.
 2. Allumez l'interrupteur **Analyse IA**.
 
-Vous obtenez un rapport le matin, après une séance ou le dimanche soir, et une phrase dans chaque bloc. Le tout tient en un seul appel à l'IA par rapport. Il peut aussi être envoyé sur votre téléphone.
+Vous obtenez un rapport le matin, après une séance ou le dimanche soir, et une phrase dans chaque bloc. Le matin, l'heure choisie est un minimum : le rapport attend que votre montre ait envoyé la nuit, pendant six heures au plus. Le tout tient en un seul appel à l'IA par rapport. Il peut aussi être envoyé sur votre téléphone.
 
 ## Vie privée
 

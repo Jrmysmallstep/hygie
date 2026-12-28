@@ -53,7 +53,7 @@
         },
         "data_description": {
           "ai_task_entity": "Required to use the AI, unless Home Assistant already has a preferred model.",
-          "morning_time": "The report waits for last night’s sync, for up to two hours.",
+          "morning_time": "Earliest time. If you get up later, the report waits for your night, for six hours at most.",
           "notify_entity": "The text may show on the phone’s lock screen.",
           "categories": "Untick what the AI must not receive. Weight is unticked by default.",
           "reports": "You can also ask for a report at any time with the “Write a report” button.",

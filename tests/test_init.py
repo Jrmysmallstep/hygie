@@ -153,7 +153,7 @@ async def test_morning_waits_for_the_night(hass, person, ai, freezer):
     entry = await setup(hass, person, reports=["morning"], morning_time="08:00:00")
     coordinator = entry.runtime_data
     coordinator.set_ai_enabled(True)
-    for moment, count in (("06:10", 0), ("08:05", 1), ("08:30", 1)):
+    for moment, count in (("06:10", 0), ("10:30", 0), ("12:05", 1), ("12:30", 1)):
         freezer.move_to(f"2026-05-12 {moment}:00+00:00")
         await coordinator.async_refresh()
         await hass.async_block_till_done(wait_background_tasks=True)
@@ -444,3 +444,21 @@ def test_garmin_night_replaces_the_sensors():
     night = {"type": "sleep", "start": "2026-05-11T22:40:00+00:00", "minutes": 380}
     day = {"bed": "2026-05-11T22:44:00+00:00", "wake": "2026-05-12T05:01:00+00:00", "events": [night]}
     assert recent_events({"2026-05-12": day}, date(2026, 5, 12)) == [night]
+
+
+async def test_late_riser_gets_the_report_on_waking(hass, person, ai, freezer):
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2026-05-12 05:30:00+00:00")
+    entry = await setup(hass, person, reports=["morning"], morning_time="08:00:00")
+    entry.runtime_data.set_ai_enabled(True)
+    freezer.move_to("2026-05-12 08:45:00+00:00")
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not ai
+    garmin = hass.config_entries.async_entries("garmin_connect")[0]
+    reg = er.async_get(hass).async_get_or_create("sensor", "garmin_connect", "wake_time", config_entry=garmin,
+        device_id=person["garmin_connect"], translation_key="wake_time")
+    hass.states.async_set(reg.entity_id, "2026-05-12T08:40:00+00:00")
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(ai) == 1

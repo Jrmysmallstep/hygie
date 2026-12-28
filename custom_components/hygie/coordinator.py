@@ -35,8 +35,8 @@ _LOGGER = logging.getLogger(__name__)
 type HygieConfigEntry = ConfigEntry[HygieCoordinator]
 
 RETRY_DELAY = timedelta(minutes=30)
-MORNING_WINDOW = timedelta(hours=4)
-MORNING_PATIENCE = timedelta(hours=2)
+MORNING_WINDOW = timedelta(hours=8)  # no morning report later than this
+MORNING_PATIENCE = timedelta(hours=6)  # then write without the night (watch not worn)
 WEEKLY_HOUR = 19
 STALE_WEIGHT = timedelta(days=14)
 DAY_PAUSE = 3  # seconds between two past days, to stay well under Garmin's limits
