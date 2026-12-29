@@ -1,5 +1,6 @@
 """Hygie inside Home Assistant."""
 
+import re
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -590,3 +591,28 @@ def test_regularity_for_shift_workers():
     midnight = week([(23, 50), (0, 10)] * 3)
     assert (midnight["wake"], midnight["wake_varies_by"]) == ("00:00", 10)
     assert week([(7, 0), (19, 0)] * 3) == {}  # opposite hours have no meaningful average
+
+
+@pytest.mark.parametrize("restart", [False, True])
+async def test_report_due_during_setup_has_todays_readings(hass, person, ai, freezer, restart):
+    """A report started by the very first refresh must not be written from nothing."""
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2026-05-12 05:00:00+00:00")
+    entry = await setup(hass, person, reports=["morning"], morning_time="08:00:00")
+    entry.runtime_data.set_ai_enabled(True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert ai == []
+    freezer.move_to("2026-05-12 12:05:00+00:00")
+    if restart:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    else:
+        assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(ai) == 1
+    form = hass.states.get("sensor.hygie_alex_form_of_the_day").state
+    prompt = ai[0]["instructions"]
+    assert '"training_readiness"' in prompt and '"sleep_score"' in prompt
+    assert re.search(rf'"suggested_effort": ?"{form}"', prompt)
+    assert entry.runtime_data._values["training_readiness"] == 80
+    assert entry.runtime_data.memory["morning"] == "2026-05-12"

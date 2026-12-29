@@ -1,6 +1,6 @@
-/* Hygie card 0.9.1 */
+/* Hygie card 0.9.2 */
 (() => {
-  const VERSION = '0.9.1';
+  const VERSION = '0.9.2';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['corps','Corps'],['activite','Activité'],['entrainement','Entraînement'],['seances','Dernières séances']];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const icon = n => `<ha-icon icon="mdi:${n}"></ha-icon>`;
@@ -48,7 +48,8 @@
   const clockAt = x => new Date(x).toLocaleTimeString(LOC, H12 ? {hour:'numeric', minute:'2-digit', hourCycle:'h12'} : {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
   const date = (x, o) => new Date(x).toLocaleDateString(LOC, o), pct = v => L(`${v} %`, `${v}%`);
   const temp = (c, d) => fmt(F ? c * 1.8 + 32 : c, d), gap = c => fmt(Math.abs(F ? c * 1.8 : c), 1), deg = () => F ? '°F' : '°C';
-  const fmt = (v, d = 0) => v == null ? '–' : v.toLocaleString(LOC, {minimumFractionDigits: d, maximumFractionDigits: d});
+  // Always a number: an attribute may hold any text, which must never reach the page as it is.
+  const fmt = (v, d = 0) => { const n = v == null || v === '' ? NaN : Number(v); return Number.isFinite(n) ? n.toLocaleString(LOC, {minimumFractionDigits: d, maximumFractionDigits: d}) : '–'; };
   const hm = m => m == null ? '–' : m < 60 ? `${Math.round(m)} min` : L(`${Math.floor(Math.round(m) / 60)} h ${String(Math.round(m) % 60).padStart(2, '0')}`, `${Math.floor(Math.round(m) / 60)}h${Math.round(m) % 60 ? ` ${String(Math.round(m) % 60).padStart(2, '0')}m` : ''}`);
   // Opening Garmin Connect makes the watch sync. The Home Assistant app for Android launches app:// links; elsewhere, the website.
   const garminApp = () => { const ua = navigator.userAgent || ''; return /Android/.test(ua) && /Home Assistant/.test(ua) ? 'app://com.garmin.android.apps.connectmobile' : /iPhone/.test(ua) ? 'gcm-ciq://' : 'https://connect.garmin.com/'; };
@@ -190,7 +191,7 @@
     _pick(...ks) { return ks.find(k => this._n(k) != null) || ks[0]; }
     _a(k) { const id = this._map[k]; return id ? ` data-e="${esc(id)}" tabindex="0" role="button"` : ''; }
     _m(k, label, val, unit = '', sub = '', bar = null, txt = false) {
-      return val == null || val === '–' ? '' : `<div class="m"${this._a(k)}><span class="t">${t(label)}</span><span class="v${txt ? ' txt' : ''}">${val}${unit ? ` <small>${t(unit)}</small>` : ''}</span>${sub ? `<span class="s">${sub}</span>` : ''}${bar ? `<span class="bar" style="--c:var(--${bar[1]})"><i style="width:${clamp(bar[0],0,100)}%"></i></span>` : ''}</div>`; }
+      return val == null || val === '–' ? '' : `<div class="m"${this._a(k)}><span class="t">${t(label)}</span><span class="v${txt ? ' txt' : ''}">${esc(val)}${unit ? ` <small>${esc(t(unit))}</small>` : ''}</span>${sub ? `<span class="s">${esc(sub)}</span>` : ''}${bar ? `<span class="bar" style="--c:var(--${bar[1]})"><i style="width:${clamp(bar[0],0,100)}%"></i></span>` : ''}</div>`; }
     _sec(ic, title, body, right = '', topic = '') { const tip = topic && this._insight(topic); return body.trim() ? `<section><div class="in"><div class="h"><span class="ic" style="--c:var(--${TINT[ic] || 'wind'})">${icon(ic)}</span>${t(title)}${right ? `<span class="r">${right}</span>` : ''}</div>${tip ? `<p class="ins">${icon('creation')}<span>${esc(tip)}</span></p>` : ''}${body}</div></section>` : ''; }
     _insight(k) { const s = this._hass.states[this._own.report]; return this._hass.states[this._own.ai]?.state === 'on' && Date.now() - new Date(s?.state) < 18 * 36e5 ? s.attributes.insights?.[k] || '' : ''; }
     _stack(parts) { const p = parts.filter(x => x[1] > 0), tot = p.reduce((a, x) => a + x[1], 0); return tot ? `<div class="bar">${p.map(x => `<i style="--c:${x[2]};width:${x[1] / tot * 100}%"></i>`).join('')}</div><div class="leg">${p.map(x => `<span style="--c:${x[2]}">${t(x[0])} <b>${hm(x[1])}</b></span>`).join('')}</div>` : ''; }
@@ -371,7 +372,7 @@
       return this._sec('scale-bathroom','Corps',`<div class="body"><div class="g">${this._m(wk,'Poids',fmt(w,1),unit(wk),df != null ? `${df > 0 ? '+' : df < 0 ? '−' : ''}${fmt(Math.abs(df),1)} ${unit(wk)} ${L('sur la période', 'over this period')}` : '')}${g}</div>${!stale && long ? `<div>${this._spark(wk)}<span class="s">${Math.round((d.at(-1).t - d[0].t) / 864e5)} ${L('derniers jours', 'days')}</span></div>` : ''}</div>`,stale ? L('pesée du ', 'weighed on ') + date(at, {day:'numeric', month:'long', year:'numeric'}) : '','body'); }
     _seances() { const o = k => { const s = this._hass.states[this._own[k]]; const v = s && parseFloat(s.state); return Number.isFinite(v) ? v : null; }, n7 = o('sessions_7d'), ds = o('days_since_session'), wk = n7 ? L(`${fmt(n7)} en 7 jours, ${hm(o('minutes_7d'))}`, `${fmt(n7)} in 7 days, ${hm(o('minutes_7d'))}`) : ds != null ? L(`dernière il y a ${fmt(ds)} jour${ds > 1 ? 's' : ''}`, `last one ${fmt(ds)} ${many(ds, 'day')} ago`) : ''; const l = [...(this._s('last_activities')?.attributes.last_activities || [])].sort((a, b) => String(b.startTime).localeCompare(String(a.startTime))).slice(0, 4);
       return this._sec('dumbbell','Dernières séances',l.map(a => { const ty = String(a.activityType?.typeKey || a.activityType || ''), sp = SPORT.find(x => x[0].test(ty)) || [0,'heart-pulse','Séance'], dt = new Date(String(a.startTime).replace(' ', 'T'));
-        return `<div class="row">${icon(sp[1])}<div><b>${esc(a.activityName || t(sp[2]))}</b><span class="s">${isNaN(dt) ? '' : date(dt, {weekday:'long', day:'numeric', month:'long'})}</span></div><div class="e"><b>${hm(((a.distance > 100 ? a.movingDuration || a.duration : a.duration || a.movingDuration) || 0)/60)}</b><span class="s">${[a.distance > 100 && (MI ? `${fmt(a.distance/1609.344,1)} mi` : `${fmt(a.distance/1000,1)} km`),a.averageHR && `${fmt(a.averageHR)} bpm`].filter(Boolean).join(', ')}</span></div></div>`; }).join(''), wk); }
+        return `<div class="row">${icon(sp[1])}<div><b>${esc(a.activityName || t(sp[2]))}</b><span class="s">${isNaN(dt) ? '' : date(dt, {weekday:'long', day:'numeric', month:'long'})}</span></div><div class="e"><b>${hm(((a.distance > 100 ? a.movingDuration || a.duration : a.duration || a.movingDuration) || 0)/60)}</b><span class="s">${[a.distance > 100 && (MI ? `${fmt(a.distance/1609.344,1)} mi` : `${fmt(a.distance/1000,1)} km`),Number(a.averageHR) > 0 && `${fmt(Number(a.averageHR))} bpm`].filter(Boolean).join(', ')}</span></div></div>`; }).join(''), wk); }
 
     async _loadBattery() {
       const id = this._map.body_battery_most_recent, now = Date.now();

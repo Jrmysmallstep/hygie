@@ -411,12 +411,12 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             # The session list updates a moment after the latest session; wait for it.
             if not data.day.sessions or data.day.sessions[0].start < started:
                 return
-            self._start(REPORT_ACTIVITY, {"activity": activity})
+            self._start(REPORT_ACTIVITY, {"activity": activity}, data)
         elif REPORT_MORNING in wanted and self._morning_due(now):
-            self._start(REPORT_MORNING, {"morning": now.date().isoformat()})
+            self._start(REPORT_MORNING, {"morning": now.date().isoformat()}, data)
         elif REPORT_WEEKLY in wanted and now.weekday() == 6 and now.hour >= WEEKLY_HOUR:
             if self.memory.get("weekly") != now.date().isoformat():
-                self._start(REPORT_WEEKLY, {"weekly": now.date().isoformat()})
+                self._start(REPORT_WEEKLY, {"weekly": now.date().isoformat()}, data)
 
     def _night_synced(self, now: datetime) -> bool:
         woke = dt_util.parse_datetime(str(self._values.get("wake_time", "")))
@@ -455,16 +455,17 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         return self._night_synced(now) or now >= start + MORNING_PATIENCE
 
     @callback
-    def _start(self, kind: str, done: dict[str, Any]) -> None:
+    def _start(self, kind: str, done: dict[str, Any], data: HygieData) -> None:
+        # The task runs at once, before this refresh has filled self.data: hand the readings over.
         self.generating = True
         self.async_update_listeners()
         self.config_entry.async_create_background_task(
-            self.hass, self._async_automatic(kind, done), f"hygie report {kind}"
+            self.hass, self._async_automatic(kind, done, data), f"hygie report {kind}"
         )
 
-    async def _async_automatic(self, kind: str, done: dict[str, Any]) -> None:
+    async def _async_automatic(self, kind: str, done: dict[str, Any], data: HygieData) -> None:
         try:
-            await self._async_generate(kind)
+            await self._async_generate(kind, data)
         except HomeAssistantError as err:
             self._ai_retry_at = dt_util.now() + RETRY_DELAY
             _LOGGER.warning("The %s report could not be written, retrying later: %s", kind, err)
@@ -487,20 +488,20 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         self.generating = True
         self.async_update_listeners()
         try:
-            await self._async_generate(REPORT_MANUAL)
+            await self._async_generate(REPORT_MANUAL, self.data)
         finally:
             self.generating = False
             self.async_update_listeners()
 
-    async def _async_generate(self, kind: str) -> None:
+    async def _async_generate(self, kind: str, data: HygieData) -> None:
         options = self.config_entry.options
         now = dt_util.now()
-        sources = self.data.sources if self.data else {}
+        sources = data.sources
         self._read(sources)
         day = analyse(self._values, self._sessions(sources), now)
         payload = build_data(
             self._values, self._units, day, options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES),
-            self.data.weight_trend if self.data else None, self._load(sources), now,
+            data.weight_trend, self._load(sources), now,
         )
         allowed = set(options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES))
         extras = {

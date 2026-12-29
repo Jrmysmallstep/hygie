@@ -52,7 +52,7 @@ const callWS = async q => q.type.startsWith('history')
 export async function draw(language, more = {}, change = {}) {
   const card = new Card(); card.setConfig({type: 'custom:hygie-card'});
   card.hass = {language, states: {...states, ...change}, entities, callWS, ...more};
-  await new Promise(done => setTimeout(done, 5)); card._render();
+  await new Promise(done => setTimeout(done, 1)); card._render();
   return card.shadowRoot.innerHTML.replace(/<style>[^]*?<\/style>/, '');
 }
 const words = html => html.replace(/ data-line="[^"]*"/g, m => ' ' + m.replace(/&quot;/g, ' ')).replace(/<[^>]*?(title|aria-label|data-cap)="([^"]*)"[^>]*>/g, ' $2 ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -74,6 +74,19 @@ assert.equal(await link('Mozilla/5.0 (Linux; Android 16; Pixel) Chrome/140 Mobil
 assert.equal(await link('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Home Assistant/2026.12'), 'gcm-ciq://');
 assert.equal(await link('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'https://connect.garmin.com/');
 assert.ok(!/undefined|NaN|\[object/.test(fr + en + de));
+
+// Nothing read from Home Assistant may reach the page as markup: replace every value in turn
+// (in a list, the same field of every item at once).
+const EVIL = '"><img src=x onerror=alert(1)>', leaks = [];
+const leaves = (o, path = []) => o && typeof o === 'object' ? Array.isArray(o) ? [...new Set(o.flatMap(v => leaves(v, [...path, '*']).map(p => p.join('|'))))].map(p => p.split('|')) : Object.entries(o).flatMap(([k, v]) => leaves(v, [...path, k])) : [path];
+const swap = (o, [k, ...rest]) => { if (k === '*') return o.map(v => rest.length ? swap(v, rest) : EVIL); const copy = {...o}; copy[k] = rest.length ? swap(copy[k], rest) : EVIL; return copy; };
+let tried = 0;
+for (const [id, s] of Object.entries(states)) for (const path of [['state'], ['attributes', 'unit_of_measurement'], ...leaves(s.attributes, ['attributes'])]) {
+  tried++;
+  try { if (/<img|onerror=alert\(1\)>/.test((await draw('en', {}, {[id]: swap(s, path)})).replace(/&lt;img src=x onerror=alert\(1\)&gt;/g, ''))) leaks.push(`${id} ${path.join('.')}`); } catch (e) { leaks.push(`${id} ${path.join('.')} stops the card: ${e.message}`); }
+}
+assert.ok(tried > 200, `${tried} values tried`);
+assert.deepEqual(leaks, [], 'Unescaped values in the card');
 
 // Every fixed text of the tables has a translation.
 const source = fs.readFileSync(file, 'utf8'), dictionary = source.slice(source.indexOf('const EN = {'), source.indexOf('let FR ='));
