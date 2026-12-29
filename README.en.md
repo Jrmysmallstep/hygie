@@ -6,7 +6,7 @@
 
 [![Version](https://img.shields.io/github/v/release/Jrmysmallstep/hygie?label=version)](https://github.com/Jrmysmallstep/hygie/releases)
 [![Tests](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml/badge.svg)](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml)
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5)](https://github.com/hacs/default)
 [![License](https://img.shields.io/github/license/Jrmysmallstep/hygie?label=license)](LICENSE)
 [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jrmysmallstep)
 
@@ -67,11 +67,17 @@ Hygie does not connect to any brand and asks for no password. It reads the senso
 
 You need Home Assistant **2026.3** or later, and at least one of the two integrations above.
 
-1. In the **Marketplace** settings of Home Assistant, open the menu, choose to add a repository from a link, paste `https://github.com/Jrmysmallstep/hygie` and pick the **Integration** category.
-   Before Home Assistant 2026.11, use **HACS > Custom repositories**.
-2. Install Hygie, then restart Home Assistant.
+1. Open the **Marketplace** in Home Assistant, or **HACS** before Home Assistant 2026.11, and search for **Hygie**.
+2. Install it, then restart Home Assistant.
 3. **Settings > Devices & services > Add integration > Hygie**: enter a first name and choose the accounts. Repeat for each person.
 4. On a dashboard, **Add card > Hygie**. There is no resource to declare.
+
+<details>
+<summary><b>Hygie does not show up in the search</b></summary>
+
+Add the repository by hand: in the **Marketplace** settings, open the menu, choose to add a repository from a link, paste `https://github.com/Jrmysmallstep/hygie` and pick the **Integration** category. Before Home Assistant 2026.11, use **HACS > Custom repositories**.
+
+</details>
 
 On first install, Hygie asks Garmin Connect for the last 28 days, one every three seconds, so the charts fill in within about two minutes.
 

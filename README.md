@@ -6,7 +6,7 @@
 
 [![Version](https://img.shields.io/github/v/release/Jrmysmallstep/hygie?label=version)](https://github.com/Jrmysmallstep/hygie/releases)
 [![Tests](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml/badge.svg)](https://github.com/Jrmysmallstep/hygie/actions/workflows/validate.yml)
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5)](https://github.com/hacs/default)
 [![Licence](https://img.shields.io/github/license/Jrmysmallstep/hygie?label=licence)](LICENSE)
 [![Offrir un café](https://img.shields.io/badge/Offrir_un_caf%C3%A9-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jrmysmallstep)
 
@@ -67,11 +67,17 @@ Hygie ne se connecte à aucune marque et ne demande aucun mot de passe. Elle lit
 
 Il faut Home Assistant **2026.3** ou plus récent, et au moins une des deux intégrations ci-dessus.
 
-1. **Paramètres > Marketplace > menu > Ajouter depuis un lien**, collez `https://github.com/Jrmysmallstep/hygie` et choisissez la catégorie **Intégration**.
-   Avant Home Assistant 2026.11, passez par **HACS > Dépôts personnalisés**.
-2. Installez Hygie, puis redémarrez Home Assistant.
+1. Ouvrez le **Marketplace** de Home Assistant, ou **HACS** avant Home Assistant 2026.11, et cherchez **Hygie**.
+2. Installez-la, puis redémarrez Home Assistant.
 3. **Paramètres > Appareils et services > Ajouter une intégration > Hygie** : indiquez un prénom et choisissez les comptes. Recommencez pour chaque personne.
 4. Sur un tableau de bord, **Ajouter une carte > Hygie**. Il n'y a aucune ressource à déclarer.
+
+<details>
+<summary><b>Hygie n'apparaît pas dans la recherche</b></summary>
+
+Ajoutez le dépôt à la main : **Paramètres > Marketplace > menu > Ajouter depuis un lien**, collez `https://github.com/Jrmysmallstep/hygie` et choisissez la catégorie **Intégration**. Avant Home Assistant 2026.11, passez par **HACS > Dépôts personnalisés**.
+
+</details>
 
 À la première installation, Hygie demande à Garmin Connect les 28 derniers jours, un toutes les trois secondes. Les graphiques se remplissent donc en deux minutes environ.
 
