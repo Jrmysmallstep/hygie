@@ -49,8 +49,8 @@ const callWS = async q => q.type.startsWith('history')
   ? {[q.entity_ids[0]]: [24, 41, 63, 76, 70, 58, 41, 47, 40].map((v, i) => ({s: String(v), lu: (NOW - 864e5 + i * 9e6) / 1000}))}
   : {[q.statistic_ids[0]]: [77.6, 77.1, 76.9, 76.4].map((mean, i) => ({start: NOW - (3 - i) * 7 * 864e5, mean}))};
 
-export async function draw(language, more = {}, change = {}) {
-  const card = new Card(); card.setConfig({type: 'custom:hygie-card'});
+export async function draw(language, more = {}, change = {}, config = {}) {
+  const card = new Card(); card.setConfig({type: 'custom:hygie-card', ...config});
   card.hass = {language, states: {...states, ...change}, entities, callWS, ...more};
   await new Promise(done => setTimeout(done, 1)); card._render();
   return card.shadowRoot.innerHTML.replace(/<style>[^]*?<\/style>/, '');
@@ -75,6 +75,36 @@ assert.equal(await link('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) 
 assert.equal(await link('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'https://connect.garmin.com/');
 assert.ok(!/undefined|NaN|\[object/.test(fr + en + de));
 
+// Ready-made views, compact mode and hidden readings.
+const show = async config => words(await draw('fr', {}, {}, config)), blocks = async config => [...(await draw('fr', {}, {}, config)).matchAll(/<span class="ic"[^]*?<\/span>([^<]+)</g)].map(m => m[1]);
+const all = await blocks({});
+assert.equal(all.length, 11);
+assert.deepEqual(await blocks({view: 'full', sections: ['stress']}), all);
+assert.deepEqual(await blocks({sections: ['stress', 'corps']}), ['Stress', 'Corps']);
+assert.deepEqual(await blocks({view: 'custom', sections: ['stress', 'corps']}), ['Stress', 'Corps']);
+assert.deepEqual(await blocks({view: 'essential', sections: ['stress']}), ['Santé', 'Ma journée', 'Sommeil']);
+assert.deepEqual(await blocks({view: 'sport'}), ['Santé', 'Ma journée', 'Entraînement', 'Dernières séances', 'Activité']);
+assert.deepEqual(await blocks({view: 'health'}), ['Santé', 'Ma normale', 'Sommeil', 'Cœur et oxygène', 'Stress', 'Corps']);
+assert.deepEqual(await blocks({view: 'compact', sections: ['stress']}), ['Santé']);
+const compact = await show({view: 'compact'});
+assert.match(compact, /Reste sur une séance légère/); assert.match(compact, /58 Body Battery 64 Préparation 58 Sommeil 8,4 k Pas/);
+const gone = {weight: /Poids|IMC|Masse maigre|76,4|24,1/, composition: /Masse (grasse|musculaire|maigre)/, blood_pressure: /Tension|121/, vascular_age: /Âge vasculaire|onde de pouls/, fitness_age: /Âge physique|âge réel/, heart_rate: /[Pp]ouls (au repos|moyen)|Au repos|Seuil lactique|bpm/, hrv: /VFC/, oxygen: /[Oo]xygène moyen|SpO₂/, respiration: /Respiration/, skin_temperature: /[Pp]eau/, calories: /Calories/, sedentary: /[Ss]édentaire/};
+const complete = await show({});
+for (const [name, trace] of Object.entries(gone)) { assert.match(complete, trace, name); const text = await show({hide: [name]}); assert.doesNotMatch(text, trace, name); assert.ok(!/undefined|NaN/.test(text), name); }
+assert.match(await show({hide: ['weight']}), /Masse grasse/);
+assert.deepEqual(await blocks({hide: Object.keys(gone)}).then(l => l.includes('Corps')), false);
+assert.throws(() => new Card().setConfig({hide: 'weight'}));
+
+// The visual editor: every field has a label, and nothing stays in French elsewhere.
+const fields = l => l.flatMap(x => x.schema ? [x, ...fields(x.schema)] : [x]);
+for (const [lang, french] of [['fr', true], ['en', false]]) {
+  document.querySelector = () => ({hass: {language: lang}});
+  const form = Card.getConfigForm(), list = fields(form.schema), text = JSON.stringify(list.map(x => [x.title || form.computeLabel(x), form.computeHelper(x), x.selector?.select?.options.map(o => o.label)]));
+  assert.ok(list.every(x => x.title || form.computeLabel(x)));
+  assert.equal(/[àâçéèêëîïôûù]|Vide|Poids/.test(text), french, text);
+}
+document.querySelector = () => null;
+
 // Nothing read from Home Assistant may reach the page as markup: replace every value in turn
 // (in a list, the same field of every item at once).
 const EVIL = '"><img src=x onerror=alert(1)>', leaks = [];
@@ -90,7 +120,7 @@ assert.deepEqual(leaks, [], 'Unescaped values in the card');
 
 // Every fixed text of the tables has a translation.
 const source = fs.readFileSync(file, 'utf8'), dictionary = source.slice(source.indexOf('const EN = {'), source.indexOf('let FR ='));
-for (const table of ['SECTIONS', 'TRAIN', 'HRV', 'STRESS', 'SLEEPQ', 'SPORT', 'LEVEL', 'WHY', 'FOCUS', 'USUAL', 'KIND']) {
+for (const table of ['SECTIONS', 'TRAIN', 'HRV', 'STRESS', 'SLEEPQ', 'SPORT', 'LEVEL', 'WHY', 'FOCUS', 'USUAL', 'KIND', 'VIEWS', 'FORM']) {
   const line = source.match(new RegExp(`const ${table} = (.*)`))[1];
   for (const [, text] of line.matchAll(/'((?:[A-ZÀ-Üa-zà-ü])[^']*(?:[a-zà-ü’]|\s)[^']*)'/g)) if (/[A-ZÀ-Ü\s]/.test(text)) assert.ok(dictionary.includes(`'${text}':`), `${table}: “${text}” has no translation`);
 }

@@ -14,7 +14,7 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 
 **[Install](#installation)** · **[The card](#the-card)** · **[AI analysis](#ai-analysis-optional)** · **[Privacy](#privacy)** · **[Questions](#frequently-asked-questions)**
 
-> Version **0.9.2**, still in testing. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
+> Version **1.0.0**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
 
 ## What you see
 
@@ -93,10 +93,18 @@ title: Health
 | Option | Purpose | Default |
 |---|---|---|
 | `title` | Card title | `Health` |
-| `profile` | "Today's form" sensor of the person to show | The first one found |
-| `sections` | Blocks to show, in order: `forme` (today's form), `journee` (my day), `rapport` (report), `normale` (my normal), `sommeil` (sleep), `coeur` (heart), `stress`, `corps` (body), `activite` (activity), `entrainement` (training), `seances` (workouts) | All |
+| `view` | Ready-made choice: `full`, `essential`, `sport`, `health`, `compact`, or `custom` to pick the blocks | Every block |
+| `sections` | With `custom` or without `view`, blocks to show, in order: `forme` (today's form), `journee` (my day), `rapport` (report), `normale` (my normal), `sommeil` (sleep), `coeur` (heart), `stress`, `corps` (body), `activite` (activity), `entrainement` (training), `seances` (workouts) | All |
+| `hide` | Readings to hide: `weight`, `composition`, `blood_pressure`, `vascular_age`, `fitness_age`, `heart_rate`, `hrv`, `oxygen`, `respiration`, `skin_temperature`, `calories`, `sedentary` | None |
+| `profile` | Person to show: their "Today's form" sensor | The first one found |
 | `show_graphs` | Shows the timeline and the charts | `true` |
 | `background_mode` | `glass` (translucent) or `theme` | `glass` |
+
+**Compact mode:** with `view: compact`, the card keeps only the rings and the sentence of the day. Handy on a home page.
+
+![The card in compact mode](docs/images/en/compact.png)
+
+**Hiding a reading** removes it from the whole card, charts included. Hiding weight also removes BMI and fat-free mass, which would give it away. This only affects the display: the sensors remain visible in Home Assistant, and the AI report may still mention them.
 
 **For a wide card on a computer**, make the dashboard section span several columns. The card switches to two columns from 900 pixels, then three from 1,400.
 

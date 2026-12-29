@@ -14,7 +14,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **0.9.2**, en cours de test. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **1.0.0**. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -93,10 +93,18 @@ title: Santé
 | Option | Rôle | Par défaut |
 |---|---|---|
 | `title` | Titre de la carte | `Santé` (`Health` en anglais) |
-| `profile` | Capteur « Forme du jour » de la personne à afficher | La première trouvée |
-| `sections` | Blocs à afficher, dans l'ordre : `forme`, `journee`, `rapport`, `normale`, `sommeil`, `coeur`, `stress`, `corps`, `activite`, `entrainement`, `seances` | Tous |
+| `view` | Modèle tout prêt : `full`, `essential`, `sport`, `health`, `compact`, ou `custom` pour choisir les blocs | Tous les blocs |
+| `sections` | Avec `custom` ou sans `view`, blocs à afficher, dans l'ordre : `forme`, `journee`, `rapport`, `normale`, `sommeil`, `coeur`, `stress`, `corps`, `activite`, `entrainement`, `seances` | Tous |
+| `hide` | Mesures à masquer : `weight`, `composition`, `blood_pressure`, `vascular_age`, `fitness_age`, `heart_rate`, `hrv`, `oxygen`, `respiration`, `skin_temperature`, `calories`, `sedentary` | Aucune |
+| `profile` | Personne à afficher : son capteur « Forme du jour » | La première trouvée |
 | `show_graphs` | Affiche la frise et les graphiques | `true` |
 | `background_mode` | `glass` (translucide) ou `theme` | `glass` |
+
+**Mode compact :** avec `view: compact`, la carte ne garde que les anneaux et la phrase du jour. Pratique sur une page d'accueil.
+
+![La carte en mode compact](docs/images/compact.png)
+
+**Masquer une mesure** la retire de toute la carte, courbes comprises. Masquer le poids retire aussi l'IMC et la masse maigre, qui permettraient de le retrouver. C'est un choix d'affichage : les capteurs restent visibles dans Home Assistant, et le rapport de l'IA peut encore en parler.
 
 **Pour une carte large sur ordinateur**, réglez la section du tableau de bord sur plusieurs colonnes. La carte passe à deux colonnes à partir de 900 pixels, puis à trois à partir de 1 400.
 
