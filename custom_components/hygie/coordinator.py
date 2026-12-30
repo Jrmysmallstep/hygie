@@ -28,8 +28,8 @@ from .const import (
 )
 from .history import (
     BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, add_battery, announced_night, bedroom, compared_with_usual, find_night,
-    has_event, merge_day, missing_days, night_averages, night_minutes, parse_day, parse_stages, public_history, recent_events, regularity, trends,
-    with_sessions,
+    has_event, merge_day, missing_days, night_averages, night_minutes, parse_day, parse_stages, public_history,
+    recent_events, regularity, set_night, trends, with_sessions,
 )
 from .report import build_data, build_instructions, build_structure, parse_answer
 from .sources import GARMIN, WITHINGS, find_sources
@@ -434,15 +434,14 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         lost = [
             day for back in range(1, HISTORY_DAYS if by_date else SENSOR_DAYS)
             if (known := self._days.get((day := today - timedelta(days=back)).isoformat()))
-            and known.get("sleep") and "bed" not in known and known.get("asked", 0) < level
+            and known.get("asleep") and "bed" not in known and known.get("asked", 0) < level
         ]
         if not lost:
             return
 
         def keep(day: date, night: tuple[datetime, datetime] | None) -> None:
             if night:
-                known = self._days[day.isoformat()]
-                known["bed"], known["wake"] = (dt_util.as_utc(at).isoformat() for at in night)
+                set_night(self._days[day.isoformat()], *night)
 
         answered = [] if by_date else lost
         if by_date and (entity_id := self._garmin_entity(sources)):
@@ -451,7 +450,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                     if index:
                         await asyncio.sleep(DAY_PAUSE)
                     beds, wakes = announced_night(await self._async_sleep_data(entity_id, day.isoformat()))
-                    keep(day, find_night(beds, wakes, day, self._days[day.isoformat()]["sleep"], tz))
+                    keep(day, find_night(beds, wakes, day, self._days[day.isoformat()]["asleep"], tz))
                     answered.append(day)
             except Exception as err:  # noqa: BLE001 - asked again with the next reading
                 _LOGGER.info("Past nights are not available yet: %s", err)
@@ -462,7 +461,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                 answered = answered if by_date else []
             else:
                 for day in missing:
-                    keep(day, find_night(*times, day, self._days[day.isoformat()]["sleep"], tz))
+                    keep(day, find_night(*times, day, self._days[day.isoformat()]["asleep"], tz))
         for day in answered:
             self._days[day.isoformat()]["asked"] = level
         self._save()

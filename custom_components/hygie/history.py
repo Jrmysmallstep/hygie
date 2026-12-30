@@ -9,7 +9,7 @@ from statistics import mean, stdev
 from typing import Any
 
 HISTORY_DAYS = 28
-DAY_VERSION = 5  # raise it to read the past days again when parse_day keeps more
+DAY_VERSION = 6  # raise it to read the past days again when parse_day keeps more
 EVENT_TYPES = {
     "SLEEP": "sleep", "NAP": "nap", "ACTIVITY": "activity", "RECOVERY": "recovery", "STRESS": "stress",
 }
@@ -46,7 +46,11 @@ def parse_events(raw: Any) -> list[dict[str, Any]]:
 
 
 def _official_sleep(events: list[dict[str, Any]], official: int | None) -> list[dict[str, Any]]:
-    """Drop the dozes Garmin lists as sleep but leaves out of the night it announces."""
+    """Drop the dozes Garmin lists as sleep but leaves out of the night it announces.
+
+    The official total runs from midnight to midnight: it tells a doze from a night, but it is
+    not the length of the night, since the start of the next one may be in it.
+    """
     slept = sum(e["minutes"] for e in events if e["type"] == "sleep")
     if not official or abs(slept - official) <= 10:
         return events
@@ -82,7 +86,7 @@ def parse_day(answer: Any) -> dict[str, Any]:
         "sedentary_minutes": None if sedentary is None else round(sedentary / 60),
         "spo2": _number(raw.get("averageSpo2")),
         "resp": _number(raw.get("avgWakingRespirationValue")),
-        "sleep": sum(e["minutes"] for e in events if e["type"] == "sleep") or official,
+        "sleep": sum(e["minutes"] for e in events if e["type"] == "sleep") or None,
         "nap": sum(e["minutes"] for e in events if e["type"] == "nap") or None,
     }
     if night := max((e for e in events if e["type"] == "sleep"), key=lambda e: e["minutes"], default=None):
@@ -90,27 +94,35 @@ def parse_day(answer: Any) -> dict[str, Any]:
         day["wake"] = (datetime.fromisoformat(night["start"]) + timedelta(minutes=night["minutes"])).isoformat()
         day["gain"] = night.get("impact")
     elif official:
+        day["asleep"] = official
         day["gain"] = _number(raw.get("bodyBatteryDuringSleep"))
     return {key: value for key, value in day.items() if value is not None} | {"events": events}
 
 
 def merge_day(known: dict[str, Any], new: Mapping[str, Any]) -> None:
-    """Add a fresh summary to a day. A night that contradicts Garmin's total was only a doze."""
-    if "bed" not in new and night_minutes(known) < new.get("sleep", 0) / 2:
-        for key in ("bed", "wake", "gain", "room", "humid"):
+    """Add a fresh summary to a day. A night far shorter than the time slept that day was only a doze."""
+    known.pop("asleep", None)
+    if "bed" not in new and night_minutes(known) <= new.get("asleep", 0) / 2:
+        for key in ("bed", "wake", "sleep", "gain", "room", "humid"):
             known.pop(key, None)
     known.update(new)
+
+
+def set_night(day: dict[str, Any], bed: datetime, wake: datetime) -> None:
+    """A night found again."""
+    day["bed"], day["wake"] = bed.astimezone(UTC).isoformat(), wake.astimezone(UTC).isoformat()
+    day["sleep"] = night_minutes(day)
 
 
 def find_night(
     beds: Iterable[datetime], wakes: Iterable[datetime], day: date, minutes: int, tz: tzinfo
 ) -> tuple[datetime, datetime] | None:
-    """Bed and wake times once announced for a day, if they fit the time slept."""
+    """Bed and wake times once announced for a day, if they roughly fit the time slept that day."""
     beds = list(beds)
     fitting = [
         (abs(length - minutes), bed, wake)
         for wake in wakes if wake.astimezone(tz).date() == day
-        for bed in beds if minutes - 15 <= (length := (wake - bed).total_seconds() / 60) <= minutes + 180
+        for bed in beds if minutes / 2 < (length := (wake - bed).total_seconds() / 60) <= minutes + 300
     ]
     return min(fitting)[1:] if fitting else None
 
@@ -186,7 +198,7 @@ def missing_days(days: Mapping[str, Any], today: date, now: datetime) -> list[da
 def public_history(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
     """The last four weeks, oldest first, for the card."""
     first = (today - timedelta(days=HISTORY_DAYS - 1)).isoformat()
-    hidden = ("events", "read", "v", "asked")
+    hidden = ("events", "read", "v", "asked", "asleep")
     return [
         {"d": key, **{k: v for k, v in days[key].items() if k not in hidden}}
         for key in sorted(days)

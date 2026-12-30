@@ -850,7 +850,7 @@ def test_a_doze_is_not_the_night():
     from custom_components.hygie.history import parse_day
 
     day = parse_day(doze_only())
-    assert day["sleep"] == 450 and day["gain"] == 45 and "bed" not in day and day["events"] == []
+    assert day["asleep"] == 450 and day["gain"] == 45 and not {"bed", "sleep"} & set(day) and day["events"] == []
     # Both listed: the night stays, the doze goes, the nap stays.
     day = parse_day({"raw": {"sleepingSeconds": 27000, "bodyBatteryActivityEventList": [
         sleep_event("2026-05-09T22:40:00", 450, 45), sleep_event("2026-05-10T19:00:00", 50, 3),
@@ -873,7 +873,7 @@ def test_a_wrong_night_is_dropped_and_a_good_one_kept():
              "sleep_score": 75}
     merge_day(wrong, parse_day(doze_only()))
     assert "bed" not in wrong and "wake" not in wrong and "room" not in wrong
-    assert wrong["sleep"] == 450 and wrong["gain"] == 45 and wrong["sleep_score"] == 75
+    assert "sleep" not in wrong and wrong["gain"] == 45 and wrong["sleep_score"] == 75
     good = {"bed": BED, "wake": WAKE, "sleep": 450, "room": 19.0}
     merge_day(good, parse_day(doze_only()))
     assert good["bed"] == BED and good["room"] == 19.0
@@ -1006,6 +1006,48 @@ async def test_a_lost_night_is_asked_to_garmin(hass, person, freezer):
         await hass.async_block_till_done(wait_background_tasks=True)
         days = {day["d"]: day for day in hass.states.get("sensor.hygie_alex_form_of_the_day").attributes["history"]}
         assert (days["2026-05-10"]["bed"], days["2026-05-10"]["wake"]) == (BED, WAKE)
-        assert "bed" not in days["2026-04-20"]  # the answer was for another night
+        assert not {"bed", "sleep"} & set(days["2026-04-20"])  # the answer was for another night
+        assert days["2026-05-10"]["sleep"] == 450
         await entry.runtime_data._async_restore_nights(entry.runtime_data.data.sources)
     assert "2026-04-20" in asked and "2026-05-10" in asked
+
+
+async def test_the_start_of_the_next_night_is_not_a_night(hass, person, freezer):
+    """Garmin's total runs from midnight to midnight: put on in the afternoon, the watch saw 20 minutes before midnight."""
+    from custom_components.hygie.history import merge_day, parse_day
+
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-05-11T20:00:00+00:00")
+    evening = {"raw": {"totalSteps": 3000, "sleepingSeconds": 1200, "bodyBatteryActivityEventList": []}}
+    # What 1.2.1 had written is cleaned.
+    known = {"sleep": 20, "steps": 3000}
+    merge_day(known, parse_day(evening))
+    assert "sleep" not in known and known["steps"] == 3000
+    asked = []
+
+    async def sleep_data(call):
+        asked.append(str(call.data["date"]))
+        return {"sleep_start": None, "sleep_end": None, "stages": []}
+
+    async def day_summary(call):
+        return evening if str(call.data["date"]) == "2026-05-09" else {"raw": {"totalSteps": 1}}
+
+    hass.services.async_register("garmin_connect", "get_sleep_data", sleep_data, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register("garmin_connect", "get_day_summary", day_summary, supports_response=SupportsResponse.ONLY)
+    with patch("custom_components.hygie.coordinator.DAY_PAUSE", 0):
+        entry = await setup(hass, person, reports=[])
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await entry.runtime_data._async_restore_nights(entry.runtime_data.data.sources)
+    day = next(d for d in hass.states.get("sensor.hygie_alex_form_of_the_day").attributes["history"] if d["d"] == "2026-05-09")
+    assert not {"sleep", "bed", "asleep"} & set(day) and asked == ["2026-05-09"]
+
+
+def test_a_night_found_again_has_its_own_length():
+    from custom_components.hygie.history import find_night, set_night
+
+    # To bed at 22:00, up at 6:00: Garmin's day holds six hours, plus whatever comes before the next midnight.
+    bed, wake = (dt_util.parse_datetime(at) for at in ("2026-05-09T22:00:00+00:00", "2026-05-10T06:00:00+00:00"))
+    for total in (360, 480, 600):
+        day = {}
+        set_night(day, *find_night([bed], [wake], wake.date(), total, dt_util.UTC))
+        assert day == {"bed": bed.isoformat(), "wake": wake.isoformat(), "sleep": 480}
