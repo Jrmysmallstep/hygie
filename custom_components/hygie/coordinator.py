@@ -27,8 +27,9 @@ from .const import (
     REPORT_EVENING, REPORT_MANUAL, REPORT_MIDDAY, REPORT_MORNING, REPORT_WEEKLY,
 )
 from .history import (
-    BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, missing_days, night_averages,
-    has_event, parse_day, public_history, recent_events, regularity, trends, with_sessions,
+    BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, find_night, has_event, merge_day,
+    missing_days, night_averages, night_minutes, parse_day, public_history, recent_events, regularity, trends,
+    with_sessions,
 )
 from .report import build_data, build_instructions, build_structure, parse_answer
 from .sources import GARMIN, WITHINGS, find_sources
@@ -288,7 +289,9 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         }
         day = self._days.setdefault(now.date().isoformat(), {})
         slept = dt_util.parse_datetime(str(self._values.get("bedtime", "")))
-        if slept and timedelta(0) < woke - slept < timedelta(hours=20) and not has_event(day, "sleep"):
+        length = (woke - slept).total_seconds() / 60 if slept else 0
+        # A doze announced later in the day never replaces the night.
+        if 0 < length < 20 * 60 and length >= night_minutes(day) / 2 and not has_event(day, "sleep"):
             found |= {
                 "bed": dt_util.as_utc(slept).isoformat(), "wake": dt_util.as_utc(woke).isoformat(),
                 "sleep": round((woke - slept).total_seconds() / 60),
@@ -337,7 +340,8 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                     blocking=True, return_response=True,
                 )
                 kept = self._days.setdefault(day.isoformat(), {})
-                kept.update(parse_day(answer), read=dt_util.now().isoformat(), v=DAY_VERSION)
+                merge_day(kept, parse_day(answer))
+                kept.update(read=dt_util.now().isoformat(), v=DAY_VERSION)
         except Exception as err:  # noqa: BLE001 - graphs can wait
             self._days_retry_at = dt_util.now() + timedelta(hours=1)
             _LOGGER.info("Past days are not available yet, trying again in an hour: %s", err)
@@ -350,9 +354,43 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                 del self._days[key]
             self._save()
         if self.data:
+            await self._async_restore_nights(self.data.sources)
             await self._async_read_bedroom(force=True)
             self._fill_history(self.data)
             self.async_update_listeners()
+
+    async def _async_restore_nights(self, sources: dict[str, str]) -> None:
+        """Find lost bed and wake times again in what the sleep sensors once said."""
+        today, tz = dt_util.now().date(), dt_util.get_default_time_zone()
+        lost = [
+            day for back in range(1, 15) if (day := today - timedelta(days=back)).isoformat() in self._days
+            and (known := self._days[day.isoformat()]).get("sleep") and "bed" not in known and "asked" not in known
+        ]
+        sensors = [sources.get("bedtime"), sources.get("wake_time")]
+        if not lost or None in sensors or "recorder" not in self.hass.config.components:
+            return
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+        from homeassistant.components.recorder.history import (  # noqa: PLC0415
+            state_changes_during_period,
+        )
+
+        start = dt_util.start_of_local_day(min(lost))
+        times: list[list[datetime]] = []
+        try:
+            for sensor in sensors:
+                states = await get_instance(self.hass).async_add_executor_job(
+                    state_changes_during_period, self.hass, dt_util.as_utc(start), None, sensor, True
+                )
+                times.append([at for s in states.get(sensor, []) if (at := dt_util.parse_datetime(s.state)) and at.tzinfo])
+        except Exception:  # noqa: BLE001 - optional extra
+            _LOGGER.debug("Sleep history unavailable", exc_info=True)
+            return
+        for day in lost:
+            known = self._days[day.isoformat()]
+            known["asked"] = True
+            if night := find_night(*times, day, known["sleep"], tz):
+                known["bed"], known["wake"] = (dt_util.as_utc(at).isoformat() for at in night)
+        self._save()
 
     async def _async_weight_trend(self, entity_id: str | None) -> float | None:
         """Change between the first and the last weigh-in of the past 30 days."""

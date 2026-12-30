@@ -9,7 +9,7 @@ from statistics import mean, stdev
 from typing import Any
 
 HISTORY_DAYS = 28
-DAY_VERSION = 4  # raise it to read the past days again when parse_day keeps more
+DAY_VERSION = 5  # raise it to read the past days again when parse_day keeps more
 EVENT_TYPES = {
     "SLEEP": "sleep", "NAP": "nap", "ACTIVITY": "activity", "RECOVERY": "recovery", "STRESS": "stress",
 }
@@ -44,12 +44,28 @@ def parse_events(raw: Any) -> list[dict[str, Any]]:
     return sorted(events, key=lambda e: e["start"])
 
 
+def _official_sleep(events: list[dict[str, Any]], official: int | None) -> list[dict[str, Any]]:
+    """Drop the dozes Garmin lists as sleep but leaves out of the night it announces."""
+    slept = sum(e["minutes"] for e in events if e["type"] == "sleep")
+    if not official or abs(slept - official) <= 10:
+        return events
+    return [e for e in events if e["type"] != "sleep" or e["minutes"] >= official / 2]
+
+
+def night_minutes(day: Mapping[str, Any]) -> int:
+    """Length of the night known for a day, 0 without one."""
+    if not day.get("bed") or not day.get("wake"):
+        return 0
+    return round((datetime.fromisoformat(day["wake"]) - datetime.fromisoformat(day["bed"])).total_seconds() / 60)
+
+
 def parse_day(answer: Any) -> dict[str, Any]:
     """Keep the few figures the card draws. Garmin returns nulls for days without a watch."""
     raw = answer.get("raw") if isinstance(answer, Mapping) else None
     if not isinstance(raw, Mapping):
         return {}
-    events = parse_events(raw.get("bodyBatteryActivityEventList"))
+    official = round((_number(raw.get("sleepingSeconds")) or 0) / 60) or None
+    events = _official_sleep(parse_events(raw.get("bodyBatteryActivityEventList")), official)
     moderate, vigorous = _number(raw.get("moderateIntensityMinutes")), _number(raw.get("vigorousIntensityMinutes"))
     sedentary = _number(raw.get("sedentarySeconds"))
     day = {
@@ -65,14 +81,37 @@ def parse_day(answer: Any) -> dict[str, Any]:
         "sedentary_minutes": None if sedentary is None else round(sedentary / 60),
         "spo2": _number(raw.get("averageSpo2")),
         "resp": _number(raw.get("avgWakingRespirationValue")),
-        "sleep": sum(e["minutes"] for e in events if e["type"] == "sleep") or None,
+        "sleep": sum(e["minutes"] for e in events if e["type"] == "sleep") or official,
         "nap": sum(e["minutes"] for e in events if e["type"] == "nap") or None,
     }
     if night := max((e for e in events if e["type"] == "sleep"), key=lambda e: e["minutes"], default=None):
         day["bed"] = night["start"]
         day["wake"] = (datetime.fromisoformat(night["start"]) + timedelta(minutes=night["minutes"])).isoformat()
         day["gain"] = night.get("impact")
+    elif official:
+        day["gain"] = _number(raw.get("bodyBatteryDuringSleep"))
     return {key: value for key, value in day.items() if value is not None} | {"events": events}
+
+
+def merge_day(known: dict[str, Any], new: Mapping[str, Any]) -> None:
+    """Add a fresh summary to a day. A night that contradicts Garmin's total was only a doze."""
+    if "bed" not in new and night_minutes(known) < new.get("sleep", 0) / 2:
+        for key in ("bed", "wake", "gain", "room", "humid"):
+            known.pop(key, None)
+    known.update(new)
+
+
+def find_night(
+    beds: Iterable[datetime], wakes: Iterable[datetime], day: date, minutes: int, tz: tzinfo
+) -> tuple[datetime, datetime] | None:
+    """Bed and wake times once announced for a day, if they fit the time slept."""
+    beds = list(beds)
+    fitting = [
+        (abs(length - minutes), bed, wake)
+        for wake in wakes if wake.astimezone(tz).date() == day
+        for bed in beds if minutes - 15 <= (length := (wake - bed).total_seconds() / 60) <= minutes + 180
+    ]
+    return min(fitting)[1:] if fitting else None
 
 
 def missing_days(days: Mapping[str, Any], today: date, now: datetime) -> list[date]:
@@ -101,7 +140,7 @@ def missing_days(days: Mapping[str, Any], today: date, now: datetime) -> list[da
 def public_history(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
     """The last four weeks, oldest first, for the card."""
     first = (today - timedelta(days=HISTORY_DAYS - 1)).isoformat()
-    hidden = ("events", "read", "v")
+    hidden = ("events", "read", "v", "asked")
     return [
         {"d": key, **{k: v for k, v in days[key].items() if k not in hidden}}
         for key in sorted(days)
@@ -122,10 +161,7 @@ def recent_events(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
             seen[event["start"]] = event
         # The night is known from the sleep sensors before Garmin lists it as an event.
         if day.get("bed") and day.get("wake") and not has_event(day, "sleep"):
-            minutes = round(
-                (datetime.fromisoformat(day["wake"]) - datetime.fromisoformat(day["bed"])).total_seconds() / 60
-            )
-            seen[day["bed"]] = {"type": "sleep", "start": day["bed"], "minutes": minutes} | (
+            seen[day["bed"]] = {"type": "sleep", "start": day["bed"], "minutes": night_minutes(day)} | (
                 {"impact": day["gain"]} if day.get("gain") is not None else {}
             )
     return [seen[key] for key in sorted(seen)]

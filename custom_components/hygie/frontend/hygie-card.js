@@ -1,6 +1,6 @@
 /* Hygie card 1.1.0 */
 (() => {
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['corps','Corps'],['activite','Activité'],['entrainement','Entraînement'],['seances','Dernières séances']];
   // Ready-made choices of blocks. Compact is drawn on its own: the rings and the sentence of the day.
   const VIEWS = [['full','Complet'],['essential','Essentiel : forme, journée et sommeil',['forme','journee','sommeil']],['sport','Sport : forme, journée, entraînement, séances et activité',['forme','journee','entrainement','seances','activite']],['health','Santé : forme, ma normale, sommeil, cœur, stress et corps',['forme','normale','sommeil','coeur','stress','corps']],['compact','Compact : les anneaux et la phrase du jour']];

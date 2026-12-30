@@ -829,3 +829,97 @@ def test_texts_match_in_both_languages():
         assert {name: list(part["data"]) for name, part in shown.items()} == {
             name: [str(key) for key in fields] for name, fields in SECTIONS.items()}
         assert set(text["selector"]["reports"]["options"]) == set(NOTIFIED) == set(_TASK[lang])
+
+
+# Invented nights: 22:40 to 06:10 (450 minutes), then a 50-minute doze the same evening.
+BED, WAKE = "2026-05-09T22:40:00+00:00", "2026-05-10T06:10:00+00:00"
+
+
+def sleep_event(start, minutes, impact):
+    return {"eventType": "SLEEP", "eventStartTimeGmt": start, "durationInMilliseconds": minutes * 60000,
+            "bodyBatteryImpact": impact}
+
+
+def doze_only():
+    """A day whose night Garmin only gives as a total, next to an evening doze."""
+    return {"raw": {"totalSteps": 5000, "sleepingSeconds": 27000, "bodyBatteryDuringSleep": 45,
+                    "bodyBatteryActivityEventList": [sleep_event("2026-05-10T19:00:00", 50, 3)]}}
+
+
+def test_a_doze_is_not_the_night():
+    from custom_components.hygie.history import parse_day
+
+    day = parse_day(doze_only())
+    assert day["sleep"] == 450 and day["gain"] == 45 and "bed" not in day and day["events"] == []
+    # Both listed: the night stays, the doze goes, the nap stays.
+    day = parse_day({"raw": {"sleepingSeconds": 27000, "bodyBatteryActivityEventList": [
+        sleep_event("2026-05-09T22:40:00", 450, 45), sleep_event("2026-05-10T19:00:00", 50, 3),
+        {**sleep_event("2026-05-10T12:00:00", 25, 4), "eventType": "NAP"}]}})
+    assert day["sleep"] == 450 and day["bed"] == BED and day["wake"] == WAKE and day["nap"] == 25
+    assert [e["type"] for e in day["events"]] == ["sleep", "nap"]
+    # A night in two parts, and a night that really was short, are kept.
+    split = parse_day({"raw": {"sleepingSeconds": 21600, "bodyBatteryActivityEventList": [
+        sleep_event("2026-05-09T22:00:00", 260, 20), sleep_event("2026-05-10T04:00:00", 100, 9)]}})
+    assert split["sleep"] == 360 and len(split["events"]) == 2
+    short = parse_day({"raw": {"sleepingSeconds": 3000, "bodyBatteryActivityEventList": [
+        sleep_event("2026-05-10T03:00:00", 50, 3)]}})
+    assert short["sleep"] == 50 and short["bed"].startswith("2026-05-10T03:00")
+
+
+def test_a_wrong_night_is_dropped_and_a_good_one_kept():
+    from custom_components.hygie.history import merge_day, parse_day
+
+    wrong = {"bed": "2026-05-10T19:00:00+00:00", "wake": "2026-05-10T19:50:00+00:00", "sleep": 50, "gain": 3, "room": 19.0,
+             "sleep_score": 75}
+    merge_day(wrong, parse_day(doze_only()))
+    assert "bed" not in wrong and "wake" not in wrong and "room" not in wrong
+    assert wrong["sleep"] == 450 and wrong["gain"] == 45 and wrong["sleep_score"] == 75
+    good = {"bed": BED, "wake": WAKE, "sleep": 450, "room": 19.0}
+    merge_day(good, parse_day(doze_only()))
+    assert good["bed"] == BED and good["room"] == 19.0
+
+
+async def test_a_lost_night_comes_back_from_the_recorder(recorder_mock, hass, person, freezer):
+    from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
+
+    await hass.config.async_set_time_zone("UTC")
+    registry = er.async_get(hass)
+    garmin = er.async_entries_for_device(registry, person["garmin_connect"])[0]
+    for key in ("bedtime", "wake_time"):
+        registry.async_get_or_create("sensor", "garmin_connect", key, suggested_object_id=f"garmin_connect_{key}",
+            config_entry=hass.config_entries.async_get_entry(garmin.config_entry_id), device_id=garmin.device_id,
+            translation_key=key)
+    for at, bed, wake in (
+        ("2026-05-10T13:30:00+00:00", BED, WAKE),
+        # The doze, announced with tomorrow's date, then the next night.
+        ("2026-05-11T07:05:00+00:00", "2026-05-11T19:00:00+00:00", "2026-05-11T19:50:00+00:00"),
+        ("2026-05-11T13:20:00+00:00", "2026-05-10T23:00:00+00:00", "2026-05-11T06:00:00+00:00"),
+    ):
+        freezer.move_to(at)
+        hass.states.async_set("sensor.garmin_connect_bedtime", bed)
+        hass.states.async_set("sensor.garmin_connect_wake_time", wake)
+        await async_wait_recording_done(hass)
+    freezer.move_to("2026-05-11T20:00:00+00:00")
+
+    async def day_summary(call):
+        return doze_only() if str(call.data["date"]) == "2026-05-10" else {"raw": {"totalSteps": 1}}
+
+    hass.services.async_register("garmin_connect", "get_day_summary", day_summary, supports_response=SupportsResponse.ONLY)
+    with patch("custom_components.hygie.coordinator.DAY_PAUSE", 0):
+        await setup(hass, person, reports=[])
+        await hass.async_block_till_done(wait_background_tasks=True)
+    attributes = hass.states.get("sensor.hygie_alex_form_of_the_day").attributes
+    night = next(day for day in attributes["history"] if day["d"] == "2026-05-10")
+    assert (night["bed"], night["wake"], night["sleep"]) == (BED, WAKE, 450) and "asked" not in night
+    assert [(e["type"], e["minutes"]) for e in attributes["events"]] == [("sleep", 450), ("sleep", 420)]
+
+
+async def test_an_evening_doze_does_not_replace_the_morning_night(hass, person):
+    entry = await setup(hass, person, reports=[])
+    coordinator, now = entry.runtime_data, dt_util.now()
+    night = {"bed": (now - timedelta(hours=15)).isoformat(), "wake": (now - timedelta(hours=7)).isoformat(), "sleep": 480}
+    coordinator._days[now.date().isoformat()] = dict(night)
+    doze = {"bedtime": (now - timedelta(minutes=2)).isoformat(), "wake_time": (now - timedelta(minutes=1)).isoformat()}
+    coordinator._values |= doze
+    coordinator._remember_today()
+    assert coordinator._days[now.date().isoformat()]["sleep"] == 480
