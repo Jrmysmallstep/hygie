@@ -14,7 +14,7 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 
 **[Install](#installation)** · **[The card](#the-card)** · **[AI analysis](#ai-analysis-optional)** · **[Privacy](#privacy)** · **[Questions](#frequently-asked-questions)**
 
-> Version **1.2.3**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
+> Version **1.2.4**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
 
 ## What you see
 
@@ -26,10 +26,10 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 | **My normal** | Heart rate, HRV, breathing, oxygen, sleep and stress compared with your last 4 weeks |
 | **Body** | Weight, body fat and muscle mass, with their change over up to 30 days, and the weight chart |
 | **Activity** | Steps, distance, floors, calories, sedentary and active time, moderate and vigorous minutes per week |
-| **Heart and oxygen** | Heart rate, pulse oximeter, breathing, blood pressure, vascular age |
+| **Heart and oxygen** | Heart rate, pulse oximeter, breathing, blood pressure, actual and achievable fitness age, vascular age. An arrow shows how both ages have moved over up to 90 days |
 | **Sleep** | Score, duration, stages as totals or as a timeline, stress through the night, restlessness, peak HRV, naps, skin temperature, regularity of your hours and, if you want it, the link with bedroom temperature and humidity |
 | **Stress** | Breakdown of the day and 4-week trend |
-| **Training** | Status, HRV, VO₂ max, actual and achievable fitness age, heat and altitude acclimation, load and load focus |
+| **Training** | Status, HRV, VO₂ max, heat and altitude acclimation, load and load focus |
 | **Recent workouts** | Duration, distance and average heart rate |
 
 A block with no data disappears: the card adapts to your devices.

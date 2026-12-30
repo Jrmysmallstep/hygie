@@ -50,7 +50,7 @@ add('switch.ai', 'hygie', 'ai', 'on'); add('button.report', 'hygie', 'generate_r
 const callWS = async q => q.type.startsWith('history')
   ? {[q.entity_ids[0]]: [24, 41, 63, 76, 70, 58, 41, 47, 40].map((v, i) => ({s: String(v), lu: (NOW - 864e5 + i * 9e6) / 1000}))}
   : weighed(7)(q);
-const WEIGHED = {weight: [77.6, 77.1, 76.9, 76.4], fat_ratio: [19.1, 18.8, 18.5, 18.2], muscle_mass: [59.1, 59.1, 59.1, 59.12]};
+const WEIGHED = {weight: [77.6, 77.1, 76.9, 76.4], fat_ratio: [19.1, 18.8, 18.5, 18.2], muscle_mass: [59.1, 59.1, 59.1, 59.12], vascular_age: [37, 37, 38, 38], fitness_age: [37.2, 37, 36.4, 36]};
 function weighed(step) { return q => Object.fromEntries(q.statistic_ids.map(id => [id, (WEIGHED[id.replace('sensor.g_', '')] || []).map((mean, i) => ({start: NOW - (3 - i) * step * 864e5, mean}))])); }
 
 export async function draw(language, more = {}, change = {}, config = {}) {
@@ -128,6 +128,13 @@ const old = known['sensor.form']; for (const stages of [[], form.stages.map(([a,
 // The settings button is for administrators, and leads to the integration.
 const gear = async (user, config = {}) => /data-config/.test(await draw('fr', {user}, {}, config));
 assert.deepEqual([await gear({is_admin: true}), await gear({is_admin: false}), await gear(undefined), await gear({is_admin: true}, {show_settings: false}), await gear({is_admin: true}, {view: 'compact'})], [true, false, false, false, false]);
+
+// Ages: together in the heart block with an arrow, in the training block when there is no heart block.
+const ages = async (sections, step = 7, more = {}) => draw('fr', {callWS: async q => q.type.startsWith('history') ? callWS(q) : weighed(step)(q)}, more, {sections}), arrows = h => [...h.matchAll(/mdi:(arrow-top-right|arrow-bottom-right|minus)"/g)].map(m => m[1]);
+html = await ages(['coeur', 'entrainement']); assert.deepEqual(arrows(html), ['arrow-bottom-right', 'arrow-top-right']); assert.equal(html.match(/Âge physique/g).length, 1); assert.ok(html.indexOf('Âge physique') < html.indexOf('Entraînement')); assert.match(html, /en baisse sur 21 jours/);
+assert.deepEqual(arrows(await ages(['entrainement'])), ['arrow-bottom-right']); assert.deepEqual(arrows(await ages(['coeur'], 1)), []);
+assert.deepEqual(arrows(await ages(['coeur'], 7, {'sensor.g_vascular_age': {state: '37.4', attributes: {}}, 'sensor.g_fitness_age': {state: '37', attributes: {}}})), ['minus', 'minus']);
+assert.match(words(await ages(['coeur'], 7, {'sensor.g_vascular_age': {state: '37.4', attributes: {}}})), /Âge vasculaire 37,4 ans/);
 
 // The visual editor: every field has a label, and nothing stays in French elsewhere.
 const fields = l => l.flatMap(x => x.schema ? [x, ...fields(x.schema)] : [x]);
