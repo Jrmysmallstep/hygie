@@ -170,10 +170,11 @@ In **Hygie > Configure > Phone**, choose the device and tick the reports to rece
 A watch sends its data when it decides to, often every few hours. Hygie cannot force it, but opening Garmin Connect near the watch starts a sync, unless one has just finished.
 
 - **From the card:** tap the sync time at the top. It turns orange after three hours. The Garmin Connect app opens from the Home Assistant app; on a computer, the website does.
+- **From the watch:** keep the phone nearby, hold the **LIGHT** button, then choose **Sync**. If the option is missing, add it to the controls menu. The button may differ between models.
 - **When a report is waiting:** the **Ask for a sync when a report is waiting** option sends a notification, once per midday or evening report. Tap it to open Garmin Connect.
 - **When the night is missing:** the **sync reminder** tells you once a day, at the time you set, that the night has not arrived. Nothing is sent if the watch was not worn on the two previous nights.
 
-These links need no special permission on the phone. They do need the Home Assistant app; other notification services only receive the text.
+The links to Garmin Connect need no special permission on the phone. They do need the Home Assistant app; other notification services only receive the text.
 
 ## Privacy
 

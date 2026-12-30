@@ -170,10 +170,11 @@ Dans **Hygie > Configurer > Téléphone**, choisissez l'appareil et cochez les r
 Une montre envoie ses données quand elle le décide, souvent toutes les quelques heures. Hygie ne peut pas l'y forcer, mais ouvrir Garmin Connect près de la montre lance une synchronisation, sauf si elle vient d'en faire une.
 
 - **Depuis la carte :** touchez l'heure de synchronisation, en haut. Elle passe en orange après trois heures. L'application Garmin Connect s'ouvre depuis l'application Home Assistant ; sur un ordinateur, c'est le site.
+- **Depuis la montre :** gardez le téléphone à proximité, maintenez le bouton **LIGHT**, puis choisissez **Synchroniser**. Si l'option n'apparaît pas, ajoutez-la au menu des commandes. Le bouton peut changer selon le modèle.
 - **Quand un rapport attend :** l'option **Demander une synchronisation si un rapport attend** envoie une notification, une fois par rapport de midi ou du soir. Touchez-la pour ouvrir Garmin Connect.
 - **Quand la nuit manque :** le **rappel de synchronisation** prévient une fois par jour, à l'heure voulue, si la nuit n'est pas arrivée. Rien n'est envoyé si la montre n'a pas été portée les deux nuits précédentes.
 
-Ces liens ne demandent aucune autorisation particulière sur le téléphone. Ils demandent l'application Home Assistant ; les autres services de notification reçoivent seulement le texte.
+Les liens vers Garmin Connect ne demandent aucune autorisation particulière sur le téléphone. Ils demandent l'application Home Assistant ; les autres services de notification reçoivent seulement le texte.
 
 ## Vie privée
 
