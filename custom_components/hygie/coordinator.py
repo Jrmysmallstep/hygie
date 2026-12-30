@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 import logging
 from typing import Any
 
@@ -27,8 +27,8 @@ from .const import (
     REPORT_EVENING, REPORT_MANUAL, REPORT_MIDDAY, REPORT_MORNING, REPORT_WEEKLY,
 )
 from .history import (
-    BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, find_night, has_event, merge_day,
-    missing_days, night_averages, night_minutes, parse_day, public_history, recent_events, regularity, trends,
+    BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, add_battery, announced_night, bedroom, compared_with_usual, find_night,
+    has_event, merge_day, missing_days, night_averages, night_minutes, parse_day, parse_stages, public_history, recent_events, regularity, trends,
     with_sessions,
 )
 from .report import build_data, build_instructions, build_structure, parse_answer
@@ -67,6 +67,7 @@ SHORTEST_NIGHT = timedelta(hours=2)
 AWAKE_STEPS = 500  # more than anyone walks in their sleep
 STALE_WEIGHT = timedelta(days=14)
 DAY_PAUSE = 3  # seconds between two past days, to stay well under Garmin's limits
+SENSOR_DAYS = 15  # how far back Home Assistant may still remember the sleep sensors
 _MINUTES = {"s": 1 / 60, "min": 1, "h": 60, "d": 1440}
 
 
@@ -83,6 +84,8 @@ class HygieData:
     usual: dict[str, Any] = field(default_factory=dict)
     regularity: dict[str, Any] = field(default_factory=dict)
     bedroom: dict[str, Any] | None = None
+    battery: list[list[int]] = field(default_factory=list)
+    stages: list[list[Any]] = field(default_factory=list)
 
 
 class HygieCoordinator(DataUpdateCoordinator[HygieData]):
@@ -106,6 +109,8 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         self._ai_retry_at: datetime | None = None
         self._reading_days = False
         self._days_retry_at: datetime | None = None
+        self._reading_night = False
+        self._night_retry_at: datetime | None = None
         self._room_read_at: datetime | None = None
 
     # --- lifecycle -------------------------------------------------------
@@ -181,6 +186,8 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         day = analyse(self._values, self._sessions(sources), dt_util.now())
         data = HygieData(sources, day, await self._async_weight_trend(sources.get("weight")), self._load(sources))
         self._remember_today()
+        self._read_battery(sources)
+        self._read_night(sources)
         await self._async_read_bedroom()
         self._fill_history(data)
         self._read_days(sources)
@@ -217,6 +224,8 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         data.usual = compared_with_usual(days, today)
         data.regularity = regularity(days, today, dt_util.get_default_time_zone())
         data.bedroom = self._bedroom()
+        data.battery = self.memory.get("battery", [])
+        data.stages = self.memory.get("stages", {}).get("list", [])
 
     @property
     def _bedroom_sensors(self) -> dict[str, str]:
@@ -314,10 +323,68 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             self._save()
 
     @callback
+    def _read_battery(self, sources: dict[str, str]) -> None:
+        """Garmin Connect 3.3 gives every sample of the day, not only the latest level."""
+        state = self.hass.states.get(sources.get("body_battery_most_recent", ""))
+        if state is None or not state.attributes.get("timeline"):
+            return
+        known = self.memory.get("battery", [])
+        battery = add_battery(known, state.attributes["timeline"], dt_util.utcnow())
+        if battery != known:
+            self.memory["battery"] = battery
+            self._save()
+
+    @staticmethod
+    def _garmin_entity(sources: dict[str, str]) -> str | None:
+        return sources.get("total_steps") or sources.get("body_battery_most_recent")
+
+    async def _async_sleep_data(self, entity_id: str, day: str) -> Any:
+        return await self.hass.services.async_call(
+            GARMIN, "get_sleep_data", {"date": day, "entity_id": entity_id}, blocking=True, return_response=True
+        )
+
+    @callback
+    def _read_night(self, sources: dict[str, str]) -> None:
+        """Ask once for the sleep stages of the latest night (Garmin Connect 3.3)."""
+        now, entity_id = dt_util.now(), self._garmin_entity(sources)
+        today = now.date().isoformat()
+        known = self._days.get(today, {})
+        night = [known.get("bed"), known.get("wake")]
+        if (
+            self._reading_night or entity_id is None or None in night
+            or self.memory.get("stages", {}).get("night") == night
+            or (self._night_retry_at and now < self._night_retry_at)
+            or not self.hass.services.has_service(GARMIN, "get_sleep_data")
+        ):
+            return
+        self._reading_night = True
+        self.config_entry.async_create_background_task(
+            self.hass, self._async_read_night(entity_id, today, night), "hygie sleep stages"
+        )
+
+    async def _async_read_night(self, entity_id: str, day: str, night: list[Any]) -> None:
+        stages: list[list[Any]] = []
+        try:
+            stages = parse_stages(await self._async_sleep_data(entity_id, day))
+        except Exception as err:  # noqa: BLE001 - the totals are still shown
+            _LOGGER.info("Sleep stages are not available yet, trying again in an hour: %s", err)
+        finally:
+            self._reading_night = False
+        if not stages:
+            self._night_retry_at = dt_util.now() + timedelta(hours=1)
+            return
+        self._night_retry_at = None
+        self.memory["stages"] = {"night": night, "list": stages}
+        self._save()
+        if self.data:
+            self._fill_history(self.data)
+            self.async_update_listeners()
+
+    @callback
     def _read_days(self, sources: dict[str, str]) -> None:
         """Fill in missing days in the background, gently."""
         now = dt_util.now()
-        entity_id = sources.get("total_steps") or sources.get("body_battery_most_recent")
+        entity_id = self._garmin_entity(sources)
         if (
             self._reading_days or entity_id is None
             or (self._days_retry_at and now < self._days_retry_at)
@@ -360,37 +427,68 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             self.async_update_listeners()
 
     async def _async_restore_nights(self, sources: dict[str, str]) -> None:
-        """Find lost bed and wake times again in what the sleep sensors once said."""
+        """Find lost bed and wake times again: Garmin gives them since 3.3, the sleep sensors said them once."""
         today, tz = dt_util.now().date(), dt_util.get_default_time_zone()
+        by_date = self.hass.services.has_service(GARMIN, "get_sleep_data")
+        level = 2 if by_date else 1
         lost = [
-            day for back in range(1, 15) if (day := today - timedelta(days=back)).isoformat() in self._days
-            and (known := self._days[day.isoformat()]).get("sleep") and "bed" not in known and "asked" not in known
+            day for back in range(1, HISTORY_DAYS if by_date else SENSOR_DAYS)
+            if (known := self._days.get((day := today - timedelta(days=back)).isoformat()))
+            and known.get("sleep") and "bed" not in known and known.get("asked", 0) < level
         ]
-        sensors = [sources.get("bedtime"), sources.get("wake_time")]
-        if not lost or None in sensors or "recorder" not in self.hass.config.components:
+        if not lost:
             return
+
+        def keep(day: date, night: tuple[datetime, datetime] | None) -> None:
+            if night:
+                known = self._days[day.isoformat()]
+                known["bed"], known["wake"] = (dt_util.as_utc(at).isoformat() for at in night)
+
+        answered = [] if by_date else lost
+        if by_date and (entity_id := self._garmin_entity(sources)):
+            try:
+                for index, day in enumerate(lost):
+                    if index:
+                        await asyncio.sleep(DAY_PAUSE)
+                    beds, wakes = announced_night(await self._async_sleep_data(entity_id, day.isoformat()))
+                    keep(day, find_night(beds, wakes, day, self._days[day.isoformat()]["sleep"], tz))
+                    answered.append(day)
+            except Exception as err:  # noqa: BLE001 - asked again with the next reading
+                _LOGGER.info("Past nights are not available yet: %s", err)
+        if missing := [
+            day for day in lost if "bed" not in self._days[day.isoformat()] and (today - day).days < SENSOR_DAYS
+        ]:
+            if (times := await self._async_announced_times(sources, min(missing))) is None:
+                answered = answered if by_date else []
+            else:
+                for day in missing:
+                    keep(day, find_night(*times, day, self._days[day.isoformat()]["sleep"], tz))
+        for day in answered:
+            self._days[day.isoformat()]["asked"] = level
+        self._save()
+
+    async def _async_announced_times(self, sources: dict[str, str], first: date) -> list[list[datetime]] | None:
+        """Every bed and wake time the sleep sensors have shown since a day."""
+        sensors = [sources.get("bedtime"), sources.get("wake_time")]
+        if None in sensors or "recorder" not in self.hass.config.components:
+            return None
         from homeassistant.components.recorder import get_instance  # noqa: PLC0415
         from homeassistant.components.recorder.history import (  # noqa: PLC0415
             state_changes_during_period,
         )
 
-        start = dt_util.start_of_local_day(min(lost))
+        start = dt_util.as_utc(dt_util.start_of_local_day(first))
         times: list[list[datetime]] = []
         try:
             for sensor in sensors:
                 states = await get_instance(self.hass).async_add_executor_job(
-                    state_changes_during_period, self.hass, dt_util.as_utc(start), None, sensor, True
+                    state_changes_during_period, self.hass, start, None, sensor, True
                 )
                 times.append([at for s in states.get(sensor, []) if (at := dt_util.parse_datetime(s.state)) and at.tzinfo])
         except Exception:  # noqa: BLE001 - optional extra
             _LOGGER.debug("Sleep history unavailable", exc_info=True)
-            return
-        for day in lost:
-            known = self._days[day.isoformat()]
-            known["asked"] = True
-            if night := find_night(*times, day, known["sleep"], tz):
-                known["bed"], known["wake"] = (dt_util.as_utc(at).isoformat() for at in night)
-        self._save()
+            return None
+        return times
 
     async def _async_weight_trend(self, entity_id: str | None) -> float | None:
         """Change between the first and the last weigh-in of the past 30 days."""

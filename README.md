@@ -14,20 +14,20 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **1.2.1**. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **1.2.2**. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
 | Bloc | Contenu |
 |---|---|
 | **Forme du jour** | Body Battery, préparation, sommeil et pas en anneaux, avec l'effort conseillé et ses raisons |
-| **Ma journée** | Frise des dernières 24 heures : sommeil, séances, récupération, stress et leur effet sur la Body Battery |
+| **Ma journée** | Frise des dernières 24 heures : sommeil, séances, récupération, stress et leur effet sur la Body Battery, dont la courbe suit la couleur du niveau |
 | **Rapport** | Le texte de l'IA, si vous l'activez |
 | **Ma normale** | Pouls, VFC, respiration, oxygène, sommeil et stress comparés à vos 4 dernières semaines |
 | **Corps** | Poids, masse grasse et musculaire, avec leur évolution sur 30 jours au plus, et la courbe du poids |
 | **Activité** | Pas, distance, étages, calories, temps sédentaire et actif, minutes modérées et intenses par semaine |
 | **Cœur et oxygène** | Pouls, oxymètre, respiration, tension, âge vasculaire |
-| **Sommeil** | Score, durée, phases, stress au fil de la nuit, calme de la nuit, pic de VFC, siestes, température de la peau, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
+| **Sommeil** | Score, durée, phases en totaux ou en ligne de temps, stress au fil de la nuit, calme de la nuit, pic de VFC, siestes, température de la peau, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
 | **Stress** | Répartition du jour et tendance sur 4 semaines |
 | **Entraînement** | Statut, VFC, VO₂ max, âge physique réel et atteignable, acclimatation à la chaleur et à l'altitude, charge et équilibre de charge |
 | **Dernières séances** | Durée, distance et pouls moyen |
@@ -60,6 +60,8 @@ Hygie ne se connecte à aucune marque et ne demande aucun mot de passe. Elle lit
 | **Withings** (facultatif) | [Withings](https://www.home-assistant.io/integrations/withings/), fournie avec Home Assistant | Poids, composition corporelle, tension, âge vasculaire |
 
 **Un compte Garmin suffit.** Si vous saisissez votre poids dans l'application Garmin Connect, ou si une balance Garmin l'envoie, Hygie le récupère aussi. Une pesée de plus de 14 jours reste affichée avec sa date, mais n'entre plus dans la tendance ni dans les rapports. Les tendances et la courbe apparaissent après 7 jours de mesures dans Home Assistant.
+
+**Avec Garmin Connect 3.3.0 ou plus récent**, Hygie reçoit aussi l'heure de chaque phase du sommeil et tous les relevés Body Battery de la journée. Avec une version plus ancienne, la carte affiche les totaux de la nuit et les valeurs vues à chaque synchronisation.
 
 **Avec les deux comptes**, Garmin est prioritaire pour les pas, le sommeil et le pouls, car une montre se porte en continu. Le poids et la composition corporelle viennent alors de Withings, ou de Garmin tant que Withings n'a aucune mesure.
 
@@ -98,11 +100,16 @@ title: Santé
 | `hide` | Mesures à masquer : `weight`, `composition`, `blood_pressure`, `vascular_age`, `fitness_age`, `heart_rate`, `hrv`, `oxygen`, `respiration`, `skin_temperature`, `calories`, `sedentary` | Aucune |
 | `profile` | Personne à afficher : son capteur « Forme du jour » | La première trouvée |
 | `show_graphs` | Affiche la frise et les graphiques | `true` |
+| `battery_style` | Courbe Body Battery : `line` (ligne colorée) ou `bars` (une barre par demi-heure) | `line` |
+| `sleep_stages` | Phases du sommeil : `stages` (totaux) ou `timeline` (ligne de temps) | `stages` |
+| `show_settings` | Affiche la roue dentée qui ouvre Hygie dans les intégrations | `true` |
 | `background_mode` | `glass` (translucide) ou `theme` | `glass` |
 
 **Mode compact :** avec `view: compact`, la carte ne garde que les anneaux et la phrase du jour. Pratique sur une page d'accueil.
 
 ![La carte en mode compact](docs/images/compact.png)
+
+**Roue dentée :** en haut de la carte, elle ouvre Hygie dans **Appareils et services**, où se règlent l'IA, les rapports, le téléphone et la chambre. Seuls les administrateurs la voient. Elle est absente du mode compact et si le bloc **Forme du jour** n'est pas affiché.
 
 **Masquer une mesure** la retire de toute la carte, courbes comprises. Masquer le poids retire aussi l'IMC et la masse maigre, qui permettraient de le retrouver. C'est un choix d'affichage : les capteurs restent visibles dans Home Assistant, et le rapport de l'IA peut encore en parler.
 

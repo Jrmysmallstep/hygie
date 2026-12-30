@@ -13,6 +13,7 @@ DAY_VERSION = 5  # raise it to read the past days again when parse_day keeps mor
 EVENT_TYPES = {
     "SLEEP": "sleep", "NAP": "nap", "ACTIVITY": "activity", "RECOVERY": "recovery", "STRESS": "stress",
 }
+SLEEP_STAGES = ("deep", "light", "rem", "awake")
 # Common name -> AI category it belongs to.
 TRENDS = {"steps": "activity", "sleep": "sleep", "rhr": "heart", "stress": "stress", "sedentary_minutes": "activity"}
 
@@ -112,6 +113,51 @@ def find_night(
         for bed in beds if minutes - 15 <= (length := (wake - bed).total_seconds() / 60) <= minutes + 180
     ]
     return min(fitting)[1:] if fitting else None
+
+
+def _instant(value: Any) -> datetime | None:
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return value if isinstance(value, datetime) and value.tzinfo else None
+
+
+def add_battery(known: Iterable[list[int]], samples: Any, now: datetime) -> list[list[int]]:
+    """Body Battery of the last day, as [time, level]. Garmin only gives today: yesterday is kept from before."""
+    new: list[list[int]] = sorted(
+        [round(at.timestamp()), level]
+        for item in (samples if isinstance(samples, list) else [])
+        if isinstance(item, Mapping)
+        and (at := _instant(item.get("time"))) and (level := _number(item.get("value"))) is not None and level <= 100
+    )
+    # On a flat stretch, only both ends matter.
+    new = [
+        point for i, point in enumerate(new)
+        if i in (0, len(new) - 1) or not new[i - 1][1] == point[1] == new[i + 1][1]
+    ]
+    first, oldest = new[0][0] if new else float("inf"), now.timestamp() - 25 * 3600
+    return [point for point in known if oldest <= point[0] < first] + [point for point in new if point[0] >= oldest]
+
+
+def parse_stages(answer: Any) -> list[list[Any]]:
+    """Sleep stages of one night, as [start, end, stage]."""
+    raw = answer.get("stages") if isinstance(answer, Mapping) else None
+    return sorted(
+        [round(start.timestamp()), round(end.timestamp()), item["stage"]]
+        for item in (raw if isinstance(raw, list) else [])
+        if isinstance(item, Mapping) and item.get("stage") in SLEEP_STAGES
+        and (start := _instant(item.get("start"))) and (end := _instant(item.get("end"))) and end > start
+    )
+
+
+def announced_night(answer: Any) -> tuple[list[datetime], list[datetime]]:
+    """Bed and wake times Garmin gives for one night."""
+    if not isinstance(answer, Mapping):
+        return [], []
+    bed, wake = (_instant(answer.get(key)) for key in ("sleep_start", "sleep_end"))
+    return ([bed], [wake]) if bed and wake else ([], [])
 
 
 def missing_days(days: Mapping[str, Any], today: date, now: datetime) -> list[date]:

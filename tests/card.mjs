@@ -37,6 +37,8 @@ const form = {
   usual: {rhr: usual(57, 49, 55, 'high'), hrv: usual(58, 49, 66, 'usual'), resp: usual(14, 13, 16, 'usual'), spo2: usual(96, 94, 98, 'usual'), sleep: usual(387, 398, 492, 'low'), stress: usual(31, 23, 38, 'usual')},
   regularity: {bed: '23:12', bed_varies_by: 34, wake: '06:48', wake_varies_by: 22},
   bedroom: {temperature: {nights: 31, clear: ['gain', 'sleep', 'skin'], low: {average: 18.3, sleep: 446, gain: 54, skin: -.2}, high: {average: 20.6, sleep: 431, gain: 45, skin: .3}}, humidity: {nights: 9}},
+  battery: Array.from({length: 40}, (_, i) => [Math.round((NOW - (40 - i) * 12e5) / 1000), i < 20 ? 20 + i : 85 - i]),
+  stages: [['light', 0, 60], ['deep', 60, 120], ['light', 120, 300], ['rem', 300, 400], ['awake', 400, 410], ['light', 410, 455]].map(([k, a, b]) => [(+night + a * 6e4) / 1000, (+night + b * 6e4) / 1000, k]),
   training_load: {acute: 212, range_low: 175, range_high: 329, focus: 'aerobic_low_shortage'},
 };
 const states = {}, entities = {};
@@ -111,6 +113,22 @@ assert.ok(text.includes(`à partir du ${due}, après 7 jours de mesures`), text)
 [text] = await body('fr', () => { throw new Error('no recorder'); }); assert.doesNotMatch(text, /7 jours/); assert.match(text, /76,4 kg/);
 [text, charts] = await body('fr', weighed(7), {hide: ['weight']}); assert.match(text, /−0,9 point/); assert.equal(charts, 0); assert.doesNotMatch(text, /77|76,4/);
 
+// Body Battery: Garmin's samples first, then two styles. Sleep stages: a timeline on request, the totals otherwise.
+const day = async (config = {}, change = {}, more = {}) => draw('fr', more, change, {sections: ['journee'], ...config}), withForm = extra => ({'sensor.form': {...states['sensor.form'], attributes: {...form, ...extra}}});
+let html = await day();
+assert.match(html, /entre <b>20<\/b> et <b>76<\/b>/); assert.match(html, /class="nt"/); assert.match(html, /<polyline/); assert.doesNotMatch(html, /bars2/);
+html = await day({battery_style: 'bars'}); assert.match(html, /bars2/); assert.doesNotMatch(html, /<polyline/); assert.ok((html.match(/height:[\d.]+%;background/g) || []).length > 20);
+html = await day({}, withForm({battery: []})); assert.match(html, /entre <b>24<\/b> et <b>76<\/b>/); assert.match(html, /<polyline/);
+const sleep = async (config = {}, change = {}) => draw('fr', {}, change, {sections: ['sommeil'], ...config}), timeline = {sleep_stages: 'timeline'};
+const totals = {}; for (const k of ['deep_sleep', 'light_sleep', 'rem_sleep']) { totals[`sensor.g_${k}`] = {state: '90', attributes: u('min')}; }
+const known = {...totals, 'sensor.form': {...states['sensor.form'], attributes: {...form, sources: {...form.sources, deep_sleep: 'sensor.g_deep_sleep', light_sleep: 'sensor.g_light_sleep', rem_sleep: 'sensor.g_rem_sleep'}}}};
+assert.doesNotMatch(await sleep({}, known), /class="hy"/); assert.match(await sleep({}, known), /class="bar"/);
+html = await sleep(timeline, known); assert.match(html, /class="hy"/); assert.match(html, /Phases de la nuit/); assert.match(html, /Profond <b>1 h 30/); assert.match(html, /23:09<\/b> à <b>06:44/);
+const old = known['sensor.form']; for (const stages of [[], form.stages.map(([a, b, k]) => [a - 86400, b - 86400, k])]) { html = await sleep(timeline, {...known, 'sensor.form': {...old, attributes: {...old.attributes, stages}}}); assert.doesNotMatch(html, /class="hy"/); assert.match(html, /class="bar"/); }
+// The settings button is for administrators, and leads to the integration.
+const gear = async (user, config = {}) => /data-config/.test(await draw('fr', {user}, {}, config));
+assert.deepEqual([await gear({is_admin: true}), await gear({is_admin: false}), await gear(undefined), await gear({is_admin: true}, {show_settings: false}), await gear({is_admin: true}, {view: 'compact'})], [true, false, false, false, false]);
+
 // The visual editor: every field has a label, and nothing stays in French elsewhere.
 const fields = l => l.flatMap(x => x.schema ? [x, ...fields(x.schema)] : [x]);
 for (const [lang, french] of [['fr', true], ['en', false]]) {
@@ -129,14 +147,14 @@ const swap = (o, [k, ...rest]) => { if (k === '*') return o.map(v => rest.length
 let tried = 0;
 for (const [id, s] of Object.entries(states)) for (const path of [['state'], ['attributes', 'unit_of_measurement'], ...leaves(s.attributes, ['attributes'])]) {
   tried++;
-  try { if (/<img|onerror=alert\(1\)>/.test((await draw('en', {}, {[id]: swap(s, path)})).replace(/&lt;img src=x onerror=alert\(1\)&gt;/g, ''))) leaks.push(`${id} ${path.join('.')}`); } catch (e) { leaks.push(`${id} ${path.join('.')} stops the card: ${e.message}`); }
+  try { if (/<img|onerror=alert\(1\)>/.test((await draw('en', {}, {[id]: swap(s, path)}, timeline)).replace(/&lt;img src=x onerror=alert\(1\)&gt;/g, ''))) leaks.push(`${id} ${path.join('.')}`); } catch (e) { leaks.push(`${id} ${path.join('.')} stops the card: ${e.message}`); }
 }
 assert.ok(tried > 200, `${tried} values tried`);
 assert.deepEqual(leaks, [], 'Unescaped values in the card');
 
 // Every fixed text of the tables has a translation.
 const source = fs.readFileSync(file, 'utf8'), dictionary = source.slice(source.indexOf('const EN = {'), source.indexOf('let FR ='));
-for (const table of ['SECTIONS', 'TRAIN', 'HRV', 'STRESS', 'SLEEPQ', 'SPORT', 'LEVEL', 'WHY', 'FOCUS', 'USUAL', 'KIND', 'VIEWS', 'FORM']) {
+for (const table of ['SECTIONS', 'TRAIN', 'HRV', 'STRESS', 'SLEEPQ', 'SPORT', 'LEVEL', 'WHY', 'FOCUS', 'USUAL', 'KIND', 'VIEWS', 'FORM', 'BATTERY', 'NIGHT', 'STAGE']) {
   const line = source.match(new RegExp(`const ${table} = (.*)`))[1];
   for (const [, text] of line.matchAll(/'((?:[A-ZÀ-Üa-zà-ü])[^']*(?:[a-zà-ü’]|\s)[^']*)'/g)) if (/[A-ZÀ-Ü\s]/.test(text)) assert.ok(dictionary.includes(`'${text}':`), `${table}: “${text}” has no translation`);
 }

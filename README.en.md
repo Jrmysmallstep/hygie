@@ -14,20 +14,20 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 
 **[Install](#installation)** · **[The card](#the-card)** · **[AI analysis](#ai-analysis-optional)** · **[Privacy](#privacy)** · **[Questions](#frequently-asked-questions)**
 
-> Version **1.2.1**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
+> Version **1.2.2**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
 
 ## What you see
 
 | Block | Content |
 |---|---|
 | **Today's form** | Body Battery, readiness, sleep and steps as rings, with the suggested effort and the reasons for it |
-| **My day** | Timeline of the last 24 hours: sleep, workouts, recovery, stress and their effect on Body Battery |
+| **My day** | Timeline of the last 24 hours: sleep, workouts, recovery, stress and their effect on Body Battery, whose curve takes the colour of the level |
 | **Report** | The AI's text, if you turn it on |
 | **My normal** | Heart rate, HRV, breathing, oxygen, sleep and stress compared with your last 4 weeks |
 | **Body** | Weight, body fat and muscle mass, with their change over up to 30 days, and the weight chart |
 | **Activity** | Steps, distance, floors, calories, sedentary and active time, moderate and vigorous minutes per week |
 | **Heart and oxygen** | Heart rate, pulse oximeter, breathing, blood pressure, vascular age |
-| **Sleep** | Score, duration, stages, stress through the night, restlessness, peak HRV, naps, skin temperature, regularity of your hours and, if you want it, the link with bedroom temperature and humidity |
+| **Sleep** | Score, duration, stages as totals or as a timeline, stress through the night, restlessness, peak HRV, naps, skin temperature, regularity of your hours and, if you want it, the link with bedroom temperature and humidity |
 | **Stress** | Breakdown of the day and 4-week trend |
 | **Training** | Status, HRV, VO₂ max, actual and achievable fitness age, heat and altitude acclimation, load and load focus |
 | **Recent workouts** | Duration, distance and average heart rate |
@@ -60,6 +60,8 @@ Hygie does not connect to any brand and asks for no password. It reads the senso
 | **Withings** (optional) | [Withings](https://www.home-assistant.io/integrations/withings/), included with Home Assistant | Weight, body composition, blood pressure, vascular age |
 
 **A Garmin account is enough.** If you enter your weight in the Garmin Connect app, or if a Garmin scale sends it, Hygie picks it up too. A weigh-in older than 14 days is still shown with its date, but no longer counts in the trend or the reports. Trends and the chart appear after 7 days of readings in Home Assistant.
+
+**With Garmin Connect 3.3.0 or newer**, Hygie also receives the time of each sleep stage and every Body Battery sample of the day. With an older version, the card shows the totals of the night and the levels seen at each sync.
 
 **With both accounts**, Garmin comes first for steps, sleep and heart rate, because a watch is worn all day. Weight and body composition then come from Withings, or from Garmin as long as Withings has no reading.
 
@@ -98,11 +100,16 @@ title: Health
 | `hide` | Readings to hide: `weight`, `composition`, `blood_pressure`, `vascular_age`, `fitness_age`, `heart_rate`, `hrv`, `oxygen`, `respiration`, `skin_temperature`, `calories`, `sedentary` | None |
 | `profile` | Person to show: their "Today's form" sensor | The first one found |
 | `show_graphs` | Shows the timeline and the charts | `true` |
+| `battery_style` | Body Battery chart: `line` (coloured line) or `bars` (one bar per half hour) | `line` |
+| `sleep_stages` | Sleep stages: `stages` (totals) or `timeline` | `stages` |
+| `show_settings` | Shows the gear that opens Hygie in the integrations | `true` |
 | `background_mode` | `glass` (translucent) or `theme` | `glass` |
 
 **Compact mode:** with `view: compact`, the card keeps only the rings and the sentence of the day. Handy on a home page.
 
 ![The card in compact mode](docs/images/en/compact.png)
+
+**Gear:** at the top of the card, it opens Hygie in **Devices & services**, where you set up the AI, the reports, the phone and the bedroom. Only administrators see it. It is absent from compact mode, and when the **Today's form** block is not shown.
 
 **Hiding a reading** removes it from the whole card, charts included. Hiding weight also removes BMI and fat-free mass, which would give it away. This only affects the display: the sensors remain visible in Home Assistant, and the AI report may still mention them.
 

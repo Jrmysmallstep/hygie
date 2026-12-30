@@ -923,3 +923,89 @@ async def test_an_evening_doze_does_not_replace_the_morning_night(hass, person):
     coordinator._values |= doze
     coordinator._remember_today()
     assert coordinator._days[now.date().isoformat()]["sleep"] == 480
+
+
+def samples(start, *levels):
+    first = dt_util.parse_datetime(start)
+    return [{"time": first + timedelta(minutes=3 * i), "value": level} for i, level in enumerate(levels)]
+
+
+def test_battery_keeps_yesterday_and_drops_flat_stretches():
+    from custom_components.hygie.history import add_battery
+
+    now = dt_util.parse_datetime("2026-05-10T23:00:00+00:00")
+    evening = add_battery([], samples("2026-05-10T20:00:00+00:00", 40, 40, 40, 39, 38), now)
+    assert [level for _, level in evening] == [40, 40, 39, 38]
+    later = now + timedelta(hours=10)
+    both = add_battery(evening, samples("2026-05-11T00:00:00+00:00", 30, 31), later)
+    assert [level for _, level in both] == [40, 40, 39, 38, 30, 31] and both == sorted(both)
+    # A new reading of the same day replaces it, a day later the first one is gone, and nonsense is ignored.
+    assert add_battery(both, samples("2026-05-11T00:00:00+00:00", 30, 31), later) == both
+    assert [v for _, v in add_battery(both, samples("2026-05-11T22:00:00+00:00", 50), now + timedelta(hours=24))] == [30, 31, 50]
+    assert add_battery([], [{"time": "x", "value": 3}, {"time": now, "value": None}, None, {"time": now, "value": 300}], now) == []
+
+
+NIGHT = {"sleep_start": BED, "sleep_end": WAKE, "stages": [
+    {"start": "2026-05-10T00:00:00+00:00", "end": WAKE, "stage": "light"},
+    {"start": BED, "end": "2026-05-10T00:00:00+00:00", "stage": "deep"},
+    {"start": BED, "end": BED, "stage": "rem"}, {"start": BED, "end": WAKE, "stage": SECRET}, None]}
+
+
+async def test_stages_are_asked_once_per_night(hass, person, freezer):
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-05-10T08:00:00+00:00")
+    asked, answers = [], [HomeAssistantError("429"), {}, NIGHT]
+
+    async def sleep_data(call):
+        asked.append(str(call.data["date"]))
+        if isinstance(answer := answers[min(len(asked), 3) - 1], Exception):
+            raise answer
+        return answer
+
+    hass.services.async_register("garmin_connect", "get_sleep_data", sleep_data, supports_response=SupportsResponse.ONLY)
+    hass.states.async_set("sensor.garmin_connect_body_battery_most_recent", 55,
+        {"timeline": samples("2026-05-10T07:00:00+00:00", 56, 55)})
+    entry = await setup(hass, person, reports=[])
+    coordinator = entry.runtime_data
+
+    async def refresh():
+        coordinator._days["2026-05-10"] = {"bed": BED, "wake": WAKE, "sleep": 450}
+        await coordinator.async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        return hass.states.get("sensor.hygie_alex_form_of_the_day").attributes
+
+    assert (await refresh())["stages"] == [] and len(asked) == 1
+    await refresh()
+    assert len(asked) == 1  # an hour between two tries
+    for _ in range(2):
+        freezer.tick(timedelta(hours=1, minutes=1))
+        attributes = await refresh()
+    assert [stage for _, _, stage in attributes["stages"]] == ["deep", "light"] and SECRET not in str(attributes["stages"])
+    assert [level for _, level in attributes["battery"]] == [56, 55]
+    freezer.tick(timedelta(hours=2))
+    await refresh()
+    assert asked == ["2026-05-10"] * 3
+
+
+async def test_a_lost_night_is_asked_to_garmin(hass, person, freezer):
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-05-11T20:00:00+00:00")
+    asked = []
+
+    async def sleep_data(call):
+        asked.append(str(call.data["date"]))
+        return NIGHT
+
+    async def day_summary(call):
+        return doze_only() if str(call.data["date"]) in ("2026-05-10", "2026-04-20") else {"raw": {"totalSteps": 1}}
+
+    hass.services.async_register("garmin_connect", "get_sleep_data", sleep_data, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register("garmin_connect", "get_day_summary", day_summary, supports_response=SupportsResponse.ONLY)
+    with patch("custom_components.hygie.coordinator.DAY_PAUSE", 0):
+        entry = await setup(hass, person, reports=[])
+        await hass.async_block_till_done(wait_background_tasks=True)
+        days = {day["d"]: day for day in hass.states.get("sensor.hygie_alex_form_of_the_day").attributes["history"]}
+        assert (days["2026-05-10"]["bed"], days["2026-05-10"]["wake"]) == (BED, WAKE)
+        assert "bed" not in days["2026-04-20"]  # the answer was for another night
+        await entry.runtime_data._async_restore_nights(entry.runtime_data.data.sources)
+    assert "2026-04-20" in asked and "2026-05-10" in asked
