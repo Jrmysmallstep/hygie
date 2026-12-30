@@ -14,7 +14,7 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 
 **[Install](#installation)** · **[The card](#the-card)** · **[AI analysis](#ai-analysis-optional)** · **[Privacy](#privacy)** · **[Questions](#frequently-asked-questions)**
 
-> Version **1.1.0**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
+> Version **1.2.0**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
 
 ## What you see
 
@@ -24,7 +24,7 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 | **My day** | Timeline of the last 24 hours: sleep, workouts, recovery, stress and their effect on Body Battery |
 | **Report** | The AI's text, if you turn it on |
 | **My normal** | Heart rate, HRV, breathing, oxygen, sleep and stress compared with your last 4 weeks |
-| **Body** | Weight, body fat and muscle mass, 30-day trend |
+| **Body** | Weight, body fat and muscle mass, with their change over up to 30 days, and the weight chart |
 | **Activity** | Steps, distance, floors, calories, sedentary and active time, moderate and vigorous minutes per week |
 | **Heart and oxygen** | Heart rate, pulse oximeter, breathing, blood pressure, vascular age |
 | **Sleep** | Score, duration, stages, stress through the night, restlessness, peak HRV, naps, skin temperature, regularity of your hours and, if you want it, the link with bedroom temperature and humidity |
@@ -59,7 +59,7 @@ Hygie does not connect to any brand and asks for no password. It reads the senso
 | **Garmin** (enough on its own) | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect), from the Marketplace | Sleep, recovery, heart, stress, activity, workouts, and the weight entered in the Garmin app |
 | **Withings** (optional) | [Withings](https://www.home-assistant.io/integrations/withings/), included with Home Assistant | Weight, body composition, blood pressure, vascular age |
 
-**A Garmin account is enough.** If you enter your weight in the Garmin Connect app, or if a Garmin scale sends it, Hygie picks it up too. A weigh-in older than 14 days is still shown with its date, but no longer counts in the trend or the reports.
+**A Garmin account is enough.** If you enter your weight in the Garmin Connect app, or if a Garmin scale sends it, Hygie picks it up too. A weigh-in older than 14 days is still shown with its date, but no longer counts in the trend or the reports. Trends and the chart appear after 7 days of readings in Home Assistant.
 
 **With both accounts**, Garmin comes first for steps, sleep and heart rate, because a watch is worn all day. Weight and body composition then come from Withings, or from Garmin as long as Withings has no reading.
 

@@ -47,7 +47,9 @@ add('sensor.sessions', 'hygie', 'sessions_7d', 3); add('sensor.minutes', 'hygie'
 add('switch.ai', 'hygie', 'ai', 'on'); add('button.report', 'hygie', 'generate_report', 'x'); add('sensor.report', 'hygie', 'report', new Date(NOW).toISOString(), {kind: 'morning', text: 'OK'});
 const callWS = async q => q.type.startsWith('history')
   ? {[q.entity_ids[0]]: [24, 41, 63, 76, 70, 58, 41, 47, 40].map((v, i) => ({s: String(v), lu: (NOW - 864e5 + i * 9e6) / 1000}))}
-  : {[q.statistic_ids[0]]: [77.6, 77.1, 76.9, 76.4].map((mean, i) => ({start: NOW - (3 - i) * 7 * 864e5, mean}))};
+  : weighed(7)(q);
+const WEIGHED = {weight: [77.6, 77.1, 76.9, 76.4], fat_ratio: [19.1, 18.8, 18.5, 18.2], muscle_mass: [59.1, 59.1, 59.1, 59.12]};
+function weighed(step) { return q => Object.fromEntries(q.statistic_ids.map(id => [id, (WEIGHED[id.replace('sensor.g_', '')] || []).map((mean, i) => ({start: NOW - (3 - i) * step * 864e5, mean}))])); }
 
 export async function draw(language, more = {}, change = {}, config = {}) {
   const card = new Card(); card.setConfig({type: 'custom:hygie-card', ...config});
@@ -94,6 +96,20 @@ for (const [name, trace] of Object.entries(gone)) { assert.match(complete, trace
 assert.match(await show({hide: ['weight']}), /Masse grasse/);
 assert.deepEqual(await blocks({hide: Object.keys(gone)}).then(l => l.includes('Corps')), false);
 assert.throws(() => new Card().setConfig({hide: 'weight'}));
+
+// Body trends: a change under each value after a week, an explanation before that, and one chart only.
+const body = async (language, ws, config = {}) => { const html = await draw(language, {callWS: async q => q.type.startsWith('history') ? callWS(q) : ws(q)}, {}, {sections: ['corps'], ...config}); return [words(html), (html.match(/class="sp"/g) || []).length]; };
+let [text, charts] = await body('fr', weighed(7));
+assert.match(text, /76,4 kg −1,2 kg \(−1,5 %\) en 21 jours/); assert.match(text, /18,2 % −0,9 point en 21 jours/); assert.match(text, /59,1 kg stable sur 21 jours/); assert.equal(charts, 1); assert.doesNotMatch(text, /7 jours de mesures/);
+[text] = await body('en', weighed(7));
+assert.match(text, /−1\.2 kg \(−1\.5%\) in 21 days/); assert.match(text, /−0\.9 pts in 21 days/); assert.match(text, /steady over 21 days/);
+[text, charts] = await body('fr', weighed(1));
+const due = new Date(NOW + 4 * 864e5).toLocaleDateString('fr', {day: 'numeric', month: 'long'});
+assert.ok(text.includes(`à partir du ${due}, après 7 jours de mesures`), text); assert.equal(charts, 0); assert.doesNotMatch(text, /en 3 jours|stable/);
+[text] = await body('en', weighed(1)); assert.match(text, /will appear from .* after 7 days of readings/);
+[text] = await body('fr', () => ({})); assert.match(text, /s’afficheront après 7 jours de mesures/);
+[text] = await body('fr', () => { throw new Error('no recorder'); }); assert.doesNotMatch(text, /7 jours/); assert.match(text, /76,4 kg/);
+[text, charts] = await body('fr', weighed(7), {hide: ['weight']}); assert.match(text, /−0,9 point/); assert.equal(charts, 0); assert.doesNotMatch(text, /77|76,4/);
 
 // The visual editor: every field has a label, and nothing stays in French elsewhere.
 const fields = l => l.flatMap(x => x.schema ? [x, ...fields(x.schema)] : [x]);
