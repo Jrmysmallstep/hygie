@@ -8,17 +8,21 @@ import json
 from typing import Any
 
 from .analysis import Day
-from .const import CATEGORIES, INSIGHTS, REPORT_ACTIVITY, REPORT_WEEKLY
+from .const import CATEGORIES, INSIGHTS, REPORT_ACTIVITY, REPORT_MIDDAY, REPORT_WEEKLY
 
 _TASK = {
     "fr": {
         "morning": "Rédige le rapport du matin : la nuit, la récupération, puis une suggestion de séance pour aujourd'hui.",
+        "midday": "Rédige le point de la mi-journée : l'énergie qui reste et l'activité depuis ce matin, puis un conseil pour l'après-midi. Ne raconte pas la nuit à nouveau.",
+        "evening": "Rédige le bilan du soir : ce que la journée a demandé, l'activité et le stress, puis un conseil pour la soirée et le coucher. Ne propose pas de séance pour ce soir.",
         "activity": "Une séance vient de se terminer. Commente-la au regard des séances précédentes et de la récupération, puis conseille pour les prochaines 24 à 48 heures.",
         "weekly": "Rédige le bilan de la semaine : sport, récupération et tendances, puis deux ou trois conseils concrets pour la semaine suivante.",
         "manual": "Fais le point sur la forme actuelle et propose quoi faire dans les prochaines heures.",
     },
     "en": {
         "morning": "Write the morning report: the night, recovery, then a suggested session for today.",
+        "midday": "Write the midday update: the energy left and the activity since this morning, then one tip for the afternoon. Do not describe the night again.",
+        "evening": "Write the evening review: what the day demanded, activity and stress, then one tip for the evening and bedtime. Do not suggest a session for tonight.",
         "activity": "A session has just ended. Comment on it given earlier sessions and recovery, then advise for the next 24 to 48 hours.",
         "weekly": "Write the weekly review: sport, recovery and trends, then two or three concrete tips for next week.",
         "manual": "Summarise current form and suggest what to do in the next few hours.",
@@ -141,7 +145,7 @@ def build_instructions(
 ) -> str:
     """Write the full prompt."""
     lang = "fr" if language.startswith("fr") else "en"
-    words = 180 if kind == REPORT_WEEKLY else 90 if kind == REPORT_ACTIVITY else 120
+    words = 180 if kind == REPORT_WEEKLY else 90 if kind in (REPORT_ACTIVITY, REPORT_MIDDAY) else 120
     return (
         f"{_TASK[lang][kind]}\n{_RULES[lang].format(words=words)}\n"
         f"{_INSIGHT[lang] if insights else ''}\n\n"

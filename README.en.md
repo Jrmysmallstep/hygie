@@ -14,7 +14,7 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 
 **[Install](#installation)** · **[The card](#the-card)** · **[AI analysis](#ai-analysis-optional)** · **[Privacy](#privacy)** · **[Questions](#frequently-asked-questions)**
 
-> Version **1.0.0**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
+> Version **1.1.0**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
 
 ## What you see
 
@@ -142,11 +142,38 @@ In **Hygie > Configure**, choose a temperature sensor, a humidity sensor, or bot
 1. **Hygie > Configure**: choose the model, the data to send and the reports you want.
 2. Turn on the **AI analysis** switch.
 
-You get a report in the morning, after a workout or on Sunday evening, and one sentence in each block. The morning time you set is a minimum: the report waits for your watch to send the night, for six hours at most. Each report takes a single AI call. It can also be sent to your phone. The report is written in French or English, like the card.
+Each report comes with one sentence in each block of the card, all in a single AI call. It is written in French or English, like the card.
 
-## Sync reminder (optional)
+### Reports
 
-A watch sends its data when it decides to. At the top of the card, the time of the last sync turns orange after three hours. Tap it to open Garmin Connect, which starts a sync unless one has just finished. In **Hygie > Configure**, you can also choose a phone to notify, once a day, if the night still has not arrived by the time you set. Nothing is sent if the watch was not worn on the two previous nights.
+Turn on the ones you want in **Hygie > Configure > Reports**:
+
+| Report | When | Default |
+|---|---|---|
+| **Morning** | At a fixed time, or 0 to 60 minutes after you wake up | On, 8:00 |
+| **Midday** | Between 11:00 and 13:00 | Off, 12:00 |
+| **Evening** | Between 18:00 and 22:00 | Off, 20:00 |
+| **After a workout** | As soon as the workout has synced | On |
+| **Weekly review** | Sunday at 19:00, or in place of the evening report | On |
+
+- **After waking up:** your watch gives the time you got up, which suits shift work. If the watch syncs later, the report is sent at that moment.
+- **At a fixed time:** the time is a minimum. The report waits for your night, for six hours at most.
+- **Midday and evening:** they always use readings less than an hour old. Otherwise they wait for a sync, one hour at midday and two in the evening, then they are dropped.
+- **Sleeping in:** no midday report while you are asleep, nor less than three hours after the morning one.
+
+### On your phone (optional)
+
+In **Hygie > Configure > Phone**, choose the device and tick the reports to receive. With no phone chosen, everything stays on the card.
+
+## Syncing the watch
+
+A watch sends its data when it decides to, often every few hours. Hygie cannot force it, but opening Garmin Connect near the watch starts a sync, unless one has just finished.
+
+- **From the card:** tap the sync time at the top. It turns orange after three hours. The Garmin Connect app opens from the Home Assistant app; on a computer, the website does.
+- **When a report is waiting:** the **Ask for a sync when a report is waiting** option sends a notification, once per midday or evening report. Tap it to open Garmin Connect.
+- **When the night is missing:** the **sync reminder** tells you once a day, at the time you set, that the night has not arrived. Nothing is sent if the watch was not worn on the two previous nights.
+
+These links need no special permission on the phone. They do need the Home Assistant app; other notification services only receive the text.
 
 ## Privacy
 

@@ -41,31 +41,78 @@
       "init": {
         "title": "Réglages",
         "description": "Rien n’est envoyé tant que l’interrupteur « Analyse IA » est éteint. Une fois allumé, les données cochées sont transmises au modèle choisi. S’il s’agit d’un service en ligne, elles quittent votre domicile. Les noms, les lieux et les tracés GPS ne sont jamais envoyés.",
-        "data": {
-          "ai_task_entity": "Modèle d’IA",
-          "categories": "Données transmises à l’IA",
-          "reports": "Rapports automatiques",
-          "morning_time": "Heure du rapport du matin",
-          "notify_entity": "Envoyer le rapport à",
-          "insights": "Une phrase d’IA dans chaque bloc de la carte",
-          "bedroom_sensor": "Capteur de température de la chambre (facultatif)",
-          "bedroom_humidity": "Capteur d’humidité de la chambre (facultatif)",
-          "reminder_entity": "Rappel de synchronisation (facultatif)",
-          "reminder_time": "Heure du rappel"
-        },
-        "data_description": {
-          "ai_task_entity": "À choisir pour utiliser l’IA, sauf si un modèle préféré est déjà défini dans Home Assistant.",
-          "morning_time": "Heure au plus tôt. Si vous vous levez plus tard, le rapport attend votre nuit, pendant six heures au plus.",
-          "notify_entity": "Le texte peut s’afficher sur l’écran verrouillé du téléphone.",
-          "categories": "Décochez ce que l’IA ne doit pas recevoir. Le poids est décoché par défaut.",
-          "reports": "Vous pourrez aussi demander un rapport à tout moment avec le bouton « Rédiger un rapport ».",
-          "insights": "Rédigées en même temps que le rapport, sans appel supplémentaire. Elles disparaissent après 18 heures.",
-          "bedroom_sensor": "Pour comparer vos nuits fraîches et vos nuits chaudes. Vide : rien n’apparaît sur la carte.",
-          "bedroom_humidity": "Même comparaison, entre nuits sèches et nuits humides. Indépendant de la température.",
-          "reminder_entity": "Prévient sur ce téléphone, une fois par jour, si la nuit n’a pas encore été envoyée par la montre. Laissez vide pour ne rien recevoir.",
-          "reminder_time": "Utilisée seulement si un téléphone est choisi ci-dessus."
+        "sections": {
+          "ai": {
+            "name": "Intelligence artificielle",
+            "description": "Rien n’est envoyé tant que l’interrupteur « Analyse IA » est éteint.",
+            "data": {
+              "ai_task_entity": "Modèle d’IA",
+              "categories": "Données transmises à l’IA",
+              "insights": "Une phrase d’IA dans chaque bloc de la carte"
+            },
+            "data_description": {
+              "ai_task_entity": "À choisir pour utiliser l’IA, sauf si un modèle préféré est déjà défini dans Home Assistant.",
+              "categories": "Décochez ce que l’IA ne doit pas recevoir. Le poids est décoché par défaut.",
+              "insights": "Rédigées en même temps que le rapport, sans appel supplémentaire. Elles disparaissent après 18 heures."
+            }
+          },
+          "schedule": {
+            "name": "Rapports",
+            "description": "Chaque rapport fait un appel à l’IA.",
+            "data": {
+              "reports": "Rapports automatiques",
+              "morning_mode": "Rapport du matin",
+              "morning_time": "Matin : heure fixe",
+              "wake_delay": "Matin : délai après le réveil",
+              "midday_time": "Midi : heure",
+              "evening_time": "Soir : heure"
+            },
+            "data_description": {
+              "reports": "Vous pourrez aussi demander un rapport à tout moment avec le bouton « Rédiger un rapport ».",
+              "morning_mode": "Après le réveil : l’heure du lever vient de votre montre. Pratique si vos horaires changent.",
+              "morning_time": "Utilisée avec « À heure fixe ». C’est l’heure au plus tôt : le rapport attend votre nuit, pendant six heures au plus.",
+              "wake_delay": "Utilisé avec « Après le réveil ». Si la montre se synchronise plus tard, le rapport part à ce moment-là.",
+              "midday_time": "Entre 11 h et 13 h. Il faut des données de moins d’une heure : sinon le rapport attend une synchronisation pendant une heure, puis il est abandonné. Il est sauté s’il suit de moins de trois heures celui du matin.",
+              "evening_time": "Entre 18 h et 22 h. Même règle, avec deux heures d’attente. Le dimanche, le bilan de la semaine le remplace."
+            }
+          },
+          "phone": {
+            "name": "Téléphone",
+            "description": "Les notifications sont facultatives.",
+            "data": {
+              "notify_entity": "Téléphone qui reçoit les rapports",
+              "notify_reports": "Rapports envoyés sur le téléphone",
+              "sync_nudge": "Demander une synchronisation si un rapport attend",
+              "reminder_entity": "Rappel de synchronisation (facultatif)",
+              "reminder_time": "Heure du rappel"
+            },
+            "data_description": {
+              "notify_entity": "Laissez vide pour ne rien recevoir. Le texte peut s’afficher sur l’écran verrouillé.",
+              "notify_reports": "Un rapport décoché s’affiche seulement sur la carte.",
+              "sync_nudge": "Pour les rapports de midi et du soir, une fois par rapport. Touchez la notification pour ouvrir Garmin Connect.",
+              "reminder_entity": "Prévient sur ce téléphone, une fois par jour, si la nuit n’a pas encore été envoyée par la montre. Touchez la notification pour ouvrir Garmin Connect. Laissez vide pour ne rien recevoir.",
+              "reminder_time": "Utilisée seulement si un téléphone est choisi ci-dessus."
+            }
+          },
+          "bedroom": {
+            "name": "Chambre",
+            "description": "Facultatif, sans lien avec l’IA par défaut.",
+            "data": {
+              "bedroom_sensor": "Capteur de température de la chambre (facultatif)",
+              "bedroom_humidity": "Capteur d’humidité de la chambre (facultatif)"
+            },
+            "data_description": {
+              "bedroom_sensor": "Pour comparer vos nuits fraîches et vos nuits chaudes. Vide : rien n’apparaît sur la carte.",
+              "bedroom_humidity": "Même comparaison, entre nuits sèches et nuits humides. Indépendant de la température."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "midday_range": "L’heure de midi doit être entre 11 h et 13 h.",
+      "evening_range": "L’heure du soir doit être entre 18 h et 22 h.",
+      "no_phone": "Choisissez un téléphone pour recevoir les demandes de synchronisation."
     }
   },
   "selector": {
@@ -84,8 +131,17 @@
     "reports": {
       "options": {
         "morning": "Le matin",
+        "midday": "À midi",
+        "evening": "Le soir",
         "activity": "Après une séance",
-        "weekly": "Le dimanche soir"
+        "weekly": "Le dimanche soir, bilan de la semaine",
+        "manual": "À la demande, avec le bouton"
+      }
+    },
+    "morning_mode": {
+      "options": {
+        "fixed": "À heure fixe",
+        "wake": "Après le réveil"
       }
     }
   },

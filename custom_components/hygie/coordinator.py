@@ -11,17 +11,20 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .analysis import Day, Session, analyse, parse_sessions, training_load
 from .const import (
-    CONF_AI_TASK_ENTITY, CONF_BEDROOM_HUMIDITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MORNING_TIME,
-    CONF_NOTIFY_ENTITY, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_WITHINGS_DEVICE,
-    DEFAULT_CATEGORIES, DEFAULT_MORNING_TIME, DEFAULT_REMINDER_TIME, DOMAIN, REPORT_ACTIVITY, REPORT_MANUAL, REPORT_MORNING,
-    REPORT_WEEKLY, REPORTS,
+    CONF_AI_TASK_ENTITY, CONF_BEDROOM_HUMIDITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_EVENING_TIME,
+    CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MIDDAY_TIME, CONF_MORNING_MODE, CONF_MORNING_TIME, CONF_NOTIFY_ENTITY,
+    CONF_NOTIFY_REPORTS, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_SYNC_NUDGE, CONF_WAKE_DELAY,
+    CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES, DEFAULT_EVENING_TIME, DEFAULT_MIDDAY_TIME, DEFAULT_MORNING_TIME,
+    DEFAULT_REMINDER_TIME, DEFAULT_REPORTS, DEFAULT_WAKE_DELAY, DOMAIN, MODE_WAKE, NOTIFIED, REPORT_ACTIVITY,
+    REPORT_EVENING, REPORT_MANUAL, REPORT_MIDDAY, REPORT_MORNING, REPORT_WEEKLY,
 )
 from .history import (
     BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, bedroom, compared_with_usual, missing_days, night_averages,
@@ -37,13 +40,30 @@ type HygieConfigEntry = ConfigEntry[HygieCoordinator]
 RETRY_DELAY = timedelta(minutes=30)
 REMINDER_WINDOW = timedelta(hours=4)
 _REMINDERS = {
-    "fr": "Votre nuit n'est pas encore synchronisée : ouvrez Garmin Connect près de votre montre.",
-    "en": "Last night has not synced yet: open Garmin Connect near your watch.",
+    "fr": {
+        "night": "Votre nuit n'est pas encore synchronisée : ouvrez Garmin Connect près de votre montre.",
+        REPORT_MIDDAY: "Votre rapport de midi attend des données récentes : ouvrez Garmin Connect près de votre montre.",
+        REPORT_EVENING: "Votre rapport du soir attend des données récentes : ouvrez Garmin Connect près de votre montre.",
+    },
+    "en": {
+        "night": "Last night has not synced yet: open Garmin Connect near your watch.",
+        REPORT_MIDDAY: "Your midday report is waiting for recent data: open Garmin Connect near your watch.",
+        REPORT_EVENING: "Your evening report is waiting for recent data: open Garmin Connect near your watch.",
+    },
+}
+# What a tap on the reminder opens, by phone.
+_GARMIN_APP = {
+    "android": {"clickAction": "app://com.garmin.android.apps.connectmobile"}, "ios": {"url": "gcm-ciq://"},
 }
 AI_TIMEOUT = 90  # seconds; an AI service can leave a request unanswered for ever
 MORNING_WINDOW = timedelta(hours=8)  # no morning report later than this
 MORNING_PATIENCE = timedelta(hours=6)  # then write without the night (watch not worn)
 WEEKLY_HOUR = 19
+FRESH = timedelta(hours=1)  # the midday and evening reports never use older readings
+WAITS = {REPORT_MIDDAY: timedelta(hours=1), REPORT_EVENING: timedelta(hours=2)}  # for a sync, then give up
+AFTER_MORNING = timedelta(hours=3)  # no midday report this soon after the morning one
+SHORTEST_NIGHT = timedelta(hours=2)
+AWAKE_STEPS = 500  # more than anyone walks in their sleep
 STALE_WEIGHT = timedelta(days=14)
 DAY_PAUSE = 3  # seconds between two past days, to stay well under Garmin's limits
 _MINUTES = {"s": 1 / 60, "min": 1, "h": 60, "d": 1440}
@@ -259,8 +279,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
     def _remember_today(self) -> None:
         """Keep what Garmin's daily summary lacks (score, HRV) or lists late (the night)."""
         now = dt_util.now()
-        woke = dt_util.parse_datetime(str(self._values.get("wake_time", "")))
-        if woke is None or dt_util.as_local(woke).date() != now.date():
+        if (woke := self._woke(now)) is None:
             return
         found = {
             name: round(value)
@@ -390,7 +409,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
     def _schedule_reports(self, data: HygieData) -> None:
         """Start at most one due report."""
         now = dt_util.now()
-        wanted = self.config_entry.options.get(CONF_REPORTS, REPORTS)
+        wanted = self.config_entry.options.get(CONF_REPORTS, DEFAULT_REPORTS)
 
         activity, started = self._last_activity(data.sources)
         new_activity = False
@@ -413,14 +432,96 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                 return
             self._start(REPORT_ACTIVITY, {"activity": activity}, data)
         elif REPORT_MORNING in wanted and self._morning_due(now):
-            self._start(REPORT_MORNING, {"morning": now.date().isoformat()}, data)
-        elif REPORT_WEEKLY in wanted and now.weekday() == 6 and now.hour >= WEEKLY_HOUR:
-            if self.memory.get("weekly") != now.date().isoformat():
+            self._start(REPORT_MORNING, {"morning": now.date().isoformat(), "morning_at": now.isoformat()}, data)
+        elif REPORT_MIDDAY in wanted and self._midday_due(now, data.sources):
+            self._start(REPORT_MIDDAY, {"midday": now.date().isoformat()}, data)
+        elif REPORT_WEEKLY in wanted and now.weekday() == 6:  # on Sunday, it takes the place of the evening report
+            if self._weekly_due(now, REPORT_EVENING in wanted, data.sources):
                 self._start(REPORT_WEEKLY, {"weekly": now.date().isoformat()}, data)
+        elif REPORT_EVENING in wanted and self._waited_due(REPORT_EVENING, now, data.sources):
+            self._start(REPORT_EVENING, {"evening": now.date().isoformat()}, data)
+
+    def _woke(self, now: datetime) -> datetime | None:
+        """When the person got up today. Garmin sometimes announces a wake-up that is still to come."""
+        woke = dt_util.parse_datetime(str(self._values.get("wake_time", "")))
+        if woke is None or woke > now or dt_util.as_local(woke).date() != now.date():
+            return None
+        return dt_util.as_local(woke)
 
     def _night_synced(self, now: datetime) -> bool:
-        woke = dt_util.parse_datetime(str(self._values.get("wake_time", "")))
-        return woke is not None and dt_util.as_local(woke).date() == now.date()
+        return self._woke(now) is not None
+
+    def _synced_at(self, sources: dict[str, str]) -> datetime | None:
+        """When the watch last sent its readings."""
+        if "last_synced" in sources:
+            return dt_util.parse_datetime(str(self._values.get("last_synced", "")))
+        states = [self.hass.states.get(sources.get(key, "")) for key in ("total_steps", "body_battery_most_recent")]
+        return max((state.last_changed for state in states if state), default=None)
+
+    def _fresh(self, now: datetime, sources: dict[str, str]) -> bool:
+        synced = self._synced_at(sources)
+        return synced is not None and now - synced < FRESH
+
+    def _at(self, now: datetime, option: str, default: str) -> datetime:
+        wanted = time.fromisoformat(self.config_entry.options.get(option, default))
+        return now.replace(hour=wanted.hour, minute=wanted.minute, second=0, microsecond=0)
+
+    def _waited_due(self, kind: str, now: datetime, sources: dict[str, str]) -> bool:
+        """At its time, with readings less than an hour old. Otherwise wait for a sync, then give up."""
+        if self.memory.get(kind) == now.date().isoformat():
+            return False
+        start = (
+            self._at(now, CONF_MIDDAY_TIME, DEFAULT_MIDDAY_TIME) if kind == REPORT_MIDDAY
+            else self._at(now, CONF_EVENING_TIME, DEFAULT_EVENING_TIME)
+        )
+        if not start <= now <= start + WAITS[kind]:
+            return False
+        if self._fresh(now, sources):
+            return True
+        self._nudge(kind, now)
+        return False
+
+    def _midday_due(self, now: datetime, sources: dict[str, str]) -> bool:
+        """Never while the person sleeps in, nor right after the morning report."""
+        woke = self._woke(now)
+        steps = self._values.get("total_steps")
+        up = woke or "wake_time" not in sources or (isinstance(steps, int | float) and steps >= AWAKE_STEPS)
+        if not up or (self._after_waking and woke and now < woke + self._wake_delay
+                      and self.memory.get("morning") != now.date().isoformat()):
+            return False
+        sent = dt_util.parse_datetime(str(self.memory.get("morning_at", "")))
+        start = self._at(now, CONF_MIDDAY_TIME, DEFAULT_MIDDAY_TIME)
+        if sent and start - sent < AFTER_MORNING:
+            return False
+        return self._waited_due(REPORT_MIDDAY, now, sources)
+
+    def _weekly_due(self, now: datetime, evening: bool, sources: dict[str, str]) -> bool:
+        if self.memory.get("weekly") == now.date().isoformat():
+            return False
+        if not evening:
+            return now.hour >= WEEKLY_HOUR
+        # Same time as the evening report, but it only comes once a week: never give it up.
+        start = self._at(now, CONF_EVENING_TIME, DEFAULT_EVENING_TIME)
+        last = min(start + WAITS[REPORT_EVENING], now.replace(hour=23, minute=30, second=0, microsecond=0))
+        return now >= start and (now >= last or self._fresh(now, sources))
+
+    @callback
+    def _nudge(self, kind: str, now: datetime) -> None:
+        """Optional: ask for a sync, once, when a report waits for it."""
+        options, today = self.config_entry.options, now.date().isoformat()
+        phone = options.get(CONF_NOTIFY_ENTITY) or options.get(CONF_REMINDER_ENTITY)
+        if not phone or not options.get(CONF_SYNC_NUDGE) or self.memory.get(f"{kind}_nudged") == today:
+            return
+        self.memory[f"{kind}_nudged"] = today
+        self._save()
+        self._ask_for_sync(phone, kind)
+
+    @callback
+    def _ask_for_sync(self, entity_id: str, reason: str) -> None:
+        text = _REMINDERS["fr" if self.hass.config.language.startswith("fr") else "en"][reason]
+        self.config_entry.async_create_background_task(
+            self.hass, self._async_send(entity_id, text, open_garmin=True), "hygie sync reminder"
+        )
 
     @callback
     def _remind(self, sources: dict[str, str]) -> None:
@@ -440,16 +541,27 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             return
         self.memory["reminded"] = today.isoformat()
         self._save()
-        text = _REMINDERS["fr" if self.hass.config.language.startswith("fr") else "en"]
-        self.config_entry.async_create_background_task(
-            self.hass, self._async_send(entity_id, text), "hygie sync reminder"
-        )
+        self._ask_for_sync(entity_id, "night")
+
+    @property
+    def _after_waking(self) -> bool:
+        return self.config_entry.options.get(CONF_MORNING_MODE) == MODE_WAKE
+
+    @property
+    def _wake_delay(self) -> timedelta:
+        return timedelta(minutes=self.config_entry.options.get(CONF_WAKE_DELAY, DEFAULT_WAKE_DELAY))
 
     def _morning_due(self, now: datetime) -> bool:
         if self.memory.get("morning") == now.date().isoformat():
             return False
-        wanted = time.fromisoformat(self.config_entry.options.get(CONF_MORNING_TIME, DEFAULT_MORNING_TIME))
-        start = now.replace(hour=wanted.hour, minute=wanted.minute, second=0, microsecond=0)
+        if self._after_waking:
+            if (woke := self._woke(now)) is None:
+                return False
+            slept = dt_util.parse_datetime(str(self._values.get("bedtime", "")))
+            if slept and timedelta(0) < woke - slept < SHORTEST_NIGHT:
+                return False
+            return woke + self._wake_delay <= now <= woke + MORNING_WINDOW
+        start = self._at(now, CONF_MORNING_TIME, DEFAULT_MORNING_TIME)
         if not start <= now <= start + MORNING_WINDOW:
             return False
         return self._night_synced(now) or now >= start + MORNING_PATIENCE
@@ -553,16 +665,24 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         }
         self._save()
         self.async_update_listeners()
-        await self._async_notify(text)
-
-    async def _async_notify(self, text: str) -> None:
-        if entity_id := self.config_entry.options.get(CONF_NOTIFY_ENTITY):
+        if (entity_id := options.get(CONF_NOTIFY_ENTITY)) and kind in options.get(CONF_NOTIFY_REPORTS, NOTIFIED):
             await self._async_send(entity_id, text)
 
-    async def _async_send(self, entity_id: str, text: str) -> None:
+    def _phone(self, entity_id: str) -> tuple[str, dict[str, str]] | None:
+        """The phone's own notify action, the only one that accepts a link, and the link to Garmin Connect."""
+        registered = er.async_get(self.hass).async_get(entity_id)
+        if registered is None or registered.platform != "mobile_app" or not registered.config_entry_id:
+            return None
+        entry = self.hass.config_entries.async_get_entry(registered.config_entry_id)
+        action = slugify(f"mobile_app_{entry.data.get('device_name')}") if entry else ""
+        link = _GARMIN_APP.get(str(entry.data.get("os_name")).lower()) if entry else None
+        return (action, link) if link and self.hass.services.has_service("notify", action) else None
+
+    async def _async_send(self, entity_id: str, text: str, open_garmin: bool = False) -> None:
+        action, data = "send_message", {"entity_id": entity_id, "message": text}
+        if open_garmin and (phone := self._phone(entity_id)):
+            action, data = phone[0], {"message": text, "data": {**phone[1], "tag": "hygie-sync"}}
         try:
-            await self.hass.services.async_call(
-                "notify", "send_message", {"entity_id": entity_id, "message": text}, blocking=True
-            )
+            await self.hass.services.async_call("notify", action, data, blocking=True)
         except Exception as err:  # noqa: BLE001 - never a reason to stop
             _LOGGER.warning("The message could not be sent to %s: %s", entity_id, err)

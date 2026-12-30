@@ -171,8 +171,11 @@ async def test_config_flow(hass, person):
     await hass.async_block_till_done()
     options = await hass.config_entries.options.async_init(result["result"].entry_id)
     done = await hass.config_entries.options.async_configure(options["flow_id"],
-        {"categories": ["sleep"], "reports": ["weekly"], "morning_time": "07:30:00"})
+        {"ai": {"categories": ["sleep"]}, "schedule": {"reports": ["weekly"], "morning_time": "07:30:00"},
+         "phone": {}, "bedroom": {}})
     assert done["type"] is FlowResultType.CREATE_ENTRY
+    assert done["data"]["reports"] == ["weekly"] and done["data"]["morning_time"] == "07:30:00"
+    assert done["data"]["morning_mode"] == "fixed" and done["data"]["wake_delay"] == 15
 
 
 async def test_any_device_of_the_account_works(hass, person):
@@ -616,3 +619,213 @@ async def test_report_due_during_setup_has_todays_readings(hass, person, ai, fre
     assert re.search(rf'"suggested_effort": ?"{form}"', prompt)
     assert entry.runtime_data._values["training_readiness"] == 80
     assert entry.runtime_data.memory["morning"] == "2026-05-12"
+
+
+async def test_options_are_checked_and_keep_saved_values(hass, person):
+    entry = await setup(hass, person, reports=["evening"], notify_entity="notify.phone")
+
+    async def save(**schedule):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        fields = flow["data_schema"].schema["schedule"].schema.schema
+        assert next(k for k in fields if k == "reports").description == {"suggested_value": ["evening"]}
+        return await hass.config_entries.options.async_configure(flow["flow_id"], {
+            "ai": {}, "schedule": {"reports": ["evening"], **schedule},
+            "phone": {"sync_nudge": schedule.get("midday_time") is None}, "bedroom": {}})
+
+    assert (await save(midday_time="10:59:00"))["errors"] == {"base": "midday_range"}
+    assert (await save(midday_time="12:30:00", evening_time="22:30:00"))["errors"] == {"base": "evening_range"}
+    assert (await save())["errors"] == {"base": "no_phone"}
+    assert (await save(midday_time="11:00:00", evening_time="22:00:00"))["type"] is FlowResultType.CREATE_ENTRY
+    assert "notify_entity" not in entry.options
+
+
+@pytest.fixture
+async def clock(hass, person, ai, freezer):
+    """A watch that syncs, and a day that goes by. Times are local (Paris, UTC+2)."""
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2026-05-12 00:00:00+00:00")
+    registry, garmin = er.async_get(hass), hass.config_entries.async_entries("garmin_connect")[0]
+    ids = {}
+    for key in ("wake_time", "bedtime", "last_synced"):
+        ids[key] = registry.async_get_or_create("sensor", "garmin_connect", key, config_entry=garmin,
+            device_id=person["garmin_connect"], translation_key=key).entity_id
+        hass.states.async_set(ids[key], "unknown")
+    hass.states.async_set("sensor.garmin_connect_total_steps", 0)
+
+    class Clock:
+        day = 12
+        entry = None
+        seen = 0
+
+        def stamp(self, moment):
+            day, moment = moment.split(" ") if " " in moment else (self.day, moment)
+            return f"2026-05-{int(day):02d}T{moment}:00+02:00"
+
+        async def start(self, **options):
+            self.entry = await setup(hass, person, **options)
+            self.entry.runtime_data.set_ai_enabled(True)
+
+        def sync(self, moment, wake=None, bed=None, steps=None):
+            freezer.move_to(self.stamp(moment))
+            hass.states.async_set(ids["last_synced"], self.stamp(moment))
+            if wake:
+                hass.states.async_set(ids["wake_time"], self.stamp(wake))
+            if bed:
+                hass.states.async_set(ids["bedtime"], self.stamp(bed))
+            if steps is not None:
+                hass.states.async_set("sensor.garmin_connect_total_steps", steps)
+
+        async def at(self, moment):
+            """What was written since the last look, if anything."""
+            freezer.move_to(self.stamp(moment))
+            await self.entry.runtime_data.async_refresh()
+            await hass.async_block_till_done(wait_background_tasks=True)
+            new, self.seen = len(ai) - self.seen, len(ai)
+            assert new <= 1
+            return self.entry.runtime_data.report["kind"] if new else None
+
+    return Clock()
+
+
+async def test_morning_report_after_waking(clock):
+    await clock.start(reports=["morning"], morning_mode="wake")
+    clock.sync("00:04", wake="22:56")  # seen on a real watch: a wake-up still to come
+    assert await clock.at("00:05") is None
+    clock.sync("04:06", wake="04:00", bed="11 21:30")
+    assert [await clock.at(m) for m in ("04:10", "04:15", "08:00")] == [None, "morning", None]
+    clock.day = 13  # the watch syncs long after waking up: sent at once
+    assert await clock.at("08:00") is None
+    clock.sync("09:00", wake="07:00", bed="12 23:00")
+    assert await clock.at("09:02") == "morning"
+    clock.day = 14  # dozing off for an hour is not a night
+    clock.sync("05:05", wake="05:00", bed="04:00")
+    assert await clock.at("05:30") is None
+
+
+@pytest.mark.parametrize(("delay", "early", "due"), [(5, "07:03", "07:04"), (60, "07:58", "07:59")])
+async def test_wake_delay_can_be_changed(clock, delay, early, due):
+    await clock.start(reports=["morning"], morning_mode="wake", wake_delay=delay)
+    clock.sync("06:59", wake="06:59", bed="11 23:00")
+    assert [await clock.at(early), await clock.at(due)] == [None, "morning"]
+
+
+async def test_three_reports_a_day_from_fresh_readings(clock):
+    """The syncs of a real day: 11:06, 15:06, 18:08, 20:45."""
+    await clock.start(reports=["morning", "midday", "evening"], morning_mode="wake")
+    clock.sync("08:07", wake="08:02", bed="11 23:45", steps=20)
+    assert await clock.at("08:20") == "morning"
+    clock.sync("11:06", steps=2500)
+    assert [await clock.at(m) for m in ("11:59", "12:00", "12:30")] == [None, "midday", None]
+    clock.sync("18:08")
+    assert [await clock.at(m) for m in ("19:59", "20:00", "20:44")] == [None, None, None]
+    clock.sync("20:45")
+    assert [await clock.at(m) for m in ("20:47", "21:30")] == ["evening", None]
+
+
+async def test_old_readings_are_never_used(clock):
+    await clock.start(reports=["midday", "evening"])
+    clock.sync("10:30", wake="07:00", bed="11 23:00", steps=3000)
+    assert [await clock.at(m) for m in ("12:00", "12:59")] == [None, None]
+    clock.sync("13:05")
+    assert await clock.at("13:06") is None  # too late for midday
+    assert [await clock.at(m) for m in ("20:00", "21:59")] == [None, None]
+    clock.sync("22:05")
+    assert await clock.at("22:06") is None
+
+
+async def test_getting_up_around_noon_gives_two_reports(clock):
+    await clock.start(reports=["morning", "midday", "evening"], morning_mode="wake")
+    clock.sync("11:40", steps=12)  # the watch syncs while the person still sleeps
+    assert await clock.at("12:00") is None
+    clock.sync("12:22", wake="12:20", bed="03:30", steps=60)
+    assert [await clock.at(m) for m in ("12:25", "12:35", "12:55")] == [None, "morning", None]
+    clock.sync("19:50", steps=5000)
+    assert await clock.at("20:00") == "evening"
+
+
+async def test_midday_without_wearing_the_watch_at_night(clock):
+    await clock.start(reports=["morning", "midday"], morning_mode="wake")
+    clock.sync("11:30", steps=3000)
+    assert await clock.at("12:00") == "midday"
+
+
+async def test_weekly_review_replaces_the_sunday_evening_report(clock):
+    clock.day = 17  # a Sunday
+    await clock.start(reports=["evening", "weekly"])
+    clock.sync("18:30", wake="08:00", steps=4000)
+    assert [await clock.at(m) for m in ("19:05", "20:00", "21:55")] == [None, None, None]
+    assert [await clock.at(m) for m in ("22:00", "22:30")] == ["weekly", None]  # once a week: never dropped
+
+
+async def test_weekly_review_alone_stays_at_seven(clock):
+    clock.day = 17
+    await clock.start(reports=["weekly"])
+    assert [await clock.at(m) for m in ("18:55", "19:00")] == [None, "weekly"]
+
+
+@pytest.fixture
+async def phone(hass):
+    """A phone with the Home Assistant app, and all it receives."""
+    received, ids = [], {}
+
+    async def send(call):
+        received.append((call.service, dict(call.data)))
+
+    for name, system in (("Pixel d'Alex", "Android"), ("iPhone", "iOS")):
+        app = MockConfigEntry(domain="mobile_app", data={"device_name": name, "os_name": system})
+        app.add_to_hass(hass)
+        ids[system] = er.async_get(hass).async_get_or_create("notify", "mobile_app", name, config_entry=app).entity_id
+    for service in ("send_message", "mobile_app_pixel_d_alex", "mobile_app_iphone"):
+        hass.services.async_register("notify", service, send)
+    return received, ids
+
+
+@pytest.mark.parametrize(("system", "service", "link"), [
+    ("Android", "mobile_app_pixel_d_alex", {"clickAction": "app://com.garmin.android.apps.connectmobile"}),
+    ("iOS", "mobile_app_iphone", {"url": "gcm-ciq://"}),
+])
+async def test_waiting_report_asks_for_a_sync_once(clock, phone, system, service, link):
+    received, ids = phone
+    await clock.start(reports=["midday"], notify_entity=ids[system], sync_nudge=True)
+    clock.sync("09:00", wake="07:00", steps=3000)
+    assert [await clock.at(m) for m in ("12:00", "12:10")] == [None, None]
+    assert len(received) == 1 and received[0][0] == service
+    assert received[0][1]["data"] == {**link, "tag": "hygie-sync"}
+    clock.sync("12:12")
+    assert await clock.at("12:13") == "midday"
+    assert received[1][0] == "send_message" and "séance" in received[1][1]["message"]
+
+
+async def test_no_request_unless_asked_and_other_notifiers_get_plain_text(hass, clock, phone):
+    received, ids = phone
+    await clock.start(reports=["midday"], notify_entity=ids["Android"])
+    clock.sync("09:00", wake="07:00", steps=3000)
+    await clock.at("12:00")
+    assert received == []
+    await clock.entry.runtime_data._async_send("notify.telegram", "x", open_garmin=True)
+    assert received == [("send_message", {"entity_id": "notify.telegram", "message": "x"})]
+
+
+async def test_choose_which_reports_reach_the_phone(clock, phone):
+    received, ids = phone
+    await clock.start(reports=["midday", "evening"], notify_entity=ids["Android"], notify_reports=["evening"])
+    clock.sync("11:30", wake="07:00", steps=3000)
+    assert await clock.at("12:00") == "midday" and received == []
+    clock.sync("19:30")
+    assert await clock.at("20:00") == "evening" and len(received) == 1
+
+
+def test_texts_match_in_both_languages():
+    import json
+    from pathlib import Path
+
+    from custom_components.hygie.config_flow import SECTIONS
+    from custom_components.hygie.const import NOTIFIED
+    from custom_components.hygie.report import _TASK
+
+    for lang in ("fr", "en"):
+        text = json.loads(Path(f"custom_components/hygie/translations/{lang}.json").read_text(encoding="utf-8"))
+        shown = text["options"]["step"]["init"]["sections"]
+        assert {name: list(part["data"]) for name, part in shown.items()} == {
+            name: [str(key) for key in fields] for name, fields in SECTIONS.items()}
+        assert set(text["selector"]["reports"]["options"]) == set(NOTIFIED) == set(_TASK[lang])

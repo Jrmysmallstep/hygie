@@ -14,7 +14,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **1.0.0**. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **1.1.0**. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -142,11 +142,38 @@ Dans **Hygie > Configurer**, choisissez un capteur de température, un capteur d
 1. **Hygie > Configurer** : choisissez le modèle, les données transmises et les rapports voulus.
 2. Allumez l'interrupteur **Analyse IA**.
 
-Vous obtenez un rapport le matin, après une séance ou le dimanche soir, et une phrase dans chaque bloc. Le matin, l'heure choisie est un minimum : le rapport attend que votre montre ait envoyé la nuit, pendant six heures au plus. Le tout tient en un seul appel à l'IA par rapport. Il peut aussi être envoyé sur votre téléphone.
+Chaque rapport s'accompagne d'une phrase dans chaque bloc de la carte, le tout en un seul appel à l'IA.
 
-## Rappel de synchronisation (facultatif)
+### Les rapports
 
-Une montre envoie ses données quand elle le décide. En haut de la carte, l'heure du dernier envoi passe en orange après trois heures. Touchez-la pour ouvrir Garmin Connect, ce qui lance une synchronisation si la dernière n'est pas toute récente. Dans **Hygie > Configurer**, vous pouvez aussi choisir un téléphone à prévenir, une fois par jour, si la nuit n'est toujours pas arrivée à l'heure voulue. Rien n'est envoyé si la montre n'a pas été portée les deux nuits précédentes.
+Activez ceux que vous voulez dans **Hygie > Configurer > Rapports** :
+
+| Rapport | Quand | Par défaut |
+|---|---|---|
+| **Matin** | À heure fixe, ou de 0 à 60 minutes après votre réveil | Activé, à 8 h |
+| **Midi** | Entre 11 h et 13 h | Éteint, 12 h |
+| **Soir** | Entre 18 h et 22 h | Éteint, 20 h |
+| **Après une séance** | Dès que la séance est synchronisée | Activé |
+| **Bilan de la semaine** | Le dimanche à 19 h, ou à la place du rapport du soir | Activé |
+
+- **Après le réveil :** l'heure du lever vient de votre montre, ce qui convient aux horaires décalés. Si la montre se synchronise plus tard, le rapport part à ce moment-là.
+- **À heure fixe :** l'heure est un minimum. Le rapport attend votre nuit, pendant six heures au plus.
+- **Midi et soir :** ils utilisent toujours des données de moins d'une heure. Sinon, ils attendent une synchronisation, une heure à midi et deux heures le soir, puis ils sont abandonnés.
+- **Lever tardif :** pas de rapport de midi tant que vous dormez, ni moins de trois heures après celui du matin.
+
+### Sur votre téléphone (facultatif)
+
+Dans **Hygie > Configurer > Téléphone**, choisissez l'appareil et cochez les rapports à recevoir. Sans téléphone choisi, tout reste sur la carte.
+
+## Synchroniser la montre
+
+Une montre envoie ses données quand elle le décide, souvent toutes les quelques heures. Hygie ne peut pas l'y forcer, mais ouvrir Garmin Connect près de la montre lance une synchronisation, sauf si elle vient d'en faire une.
+
+- **Depuis la carte :** touchez l'heure de synchronisation, en haut. Elle passe en orange après trois heures. L'application Garmin Connect s'ouvre depuis l'application Home Assistant ; sur un ordinateur, c'est le site.
+- **Quand un rapport attend :** l'option **Demander une synchronisation si un rapport attend** envoie une notification, une fois par rapport de midi ou du soir. Touchez-la pour ouvrir Garmin Connect.
+- **Quand la nuit manque :** le **rappel de synchronisation** prévient une fois par jour, à l'heure voulue, si la nuit n'est pas arrivée. Rien n'est envoyé si la montre n'a pas été portée les deux nuits précédentes.
+
+Ces liens ne demandent aucune autorisation particulière sur le téléphone. Ils demandent l'application Home Assistant ; les autres services de notification reçoivent seulement le texte.
 
 ## Vie privée
 

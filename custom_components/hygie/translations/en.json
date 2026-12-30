@@ -41,31 +41,78 @@
       "init": {
         "title": "Settings",
         "description": "Nothing is sent while the “AI analysis” switch is off. Once it is on, the ticked data goes to the chosen model. If that is an online service, the data leaves your home. Names, places and GPS tracks are never sent.",
-        "data": {
-          "ai_task_entity": "AI model",
-          "categories": "Data sent to the AI",
-          "reports": "Automatic reports",
-          "morning_time": "Morning report time",
-          "notify_entity": "Send the report to",
-          "insights": "One AI sentence in each block of the card",
-          "bedroom_sensor": "Bedroom temperature sensor (optional)",
-          "bedroom_humidity": "Bedroom humidity sensor (optional)",
-          "reminder_entity": "Sync reminder (optional)",
-          "reminder_time": "Reminder time"
-        },
-        "data_description": {
-          "ai_task_entity": "Required to use the AI, unless Home Assistant already has a preferred model.",
-          "morning_time": "Earliest time. If you get up later, the report waits for your night, for six hours at most.",
-          "notify_entity": "The text may show on the phone’s lock screen.",
-          "categories": "Untick what the AI must not receive. Weight is unticked by default.",
-          "reports": "You can also ask for a report at any time with the “Write a report” button.",
-          "insights": "Written with the report, in the same call. They disappear after 18 hours.",
-          "bedroom_sensor": "Compares your cooler and warmer nights. Empty: nothing shows on the card.",
-          "bedroom_humidity": "The same comparison between drier and more humid nights. Independent of temperature.",
-          "reminder_entity": "Tells this phone, once a day, that the watch has not sent last night yet. Leave empty for no reminder.",
-          "reminder_time": "Only used when a phone is chosen above."
+        "sections": {
+          "ai": {
+            "name": "Artificial intelligence",
+            "description": "Nothing is sent while the “AI analysis” switch is off.",
+            "data": {
+              "ai_task_entity": "AI model",
+              "categories": "Data sent to the AI",
+              "insights": "One AI sentence in each block of the card"
+            },
+            "data_description": {
+              "ai_task_entity": "Required to use the AI, unless Home Assistant already has a preferred model.",
+              "categories": "Untick what the AI must not receive. Weight is unticked by default.",
+              "insights": "Written with the report, in the same call. They disappear after 18 hours."
+            }
+          },
+          "schedule": {
+            "name": "Reports",
+            "description": "Each report takes one AI call.",
+            "data": {
+              "reports": "Automatic reports",
+              "morning_mode": "Morning report",
+              "morning_time": "Morning: fixed time",
+              "wake_delay": "Morning: delay after waking up",
+              "midday_time": "Midday: time",
+              "evening_time": "Evening: time"
+            },
+            "data_description": {
+              "reports": "You can also ask for a report at any time with the “Write a report” button.",
+              "morning_mode": "After waking up: your watch gives the time you got up. Handy if your hours change.",
+              "morning_time": "Used with “At a fixed time”. This is the earliest time: the report waits for your night, for six hours at most.",
+              "wake_delay": "Used with “After waking up”. If the watch syncs later, the report is sent at that moment.",
+              "midday_time": "Between 11:00 and 13:00. It needs readings less than an hour old: otherwise the report waits up to one hour for a sync, then is dropped. It is skipped less than three hours after the morning one.",
+              "evening_time": "Between 18:00 and 22:00. Same rule, with a two-hour wait. On Sunday, the weekly review takes its place."
+            }
+          },
+          "phone": {
+            "name": "Phone",
+            "description": "Notifications are optional.",
+            "data": {
+              "notify_entity": "Phone that receives the reports",
+              "notify_reports": "Reports sent to the phone",
+              "sync_nudge": "Ask for a sync when a report is waiting",
+              "reminder_entity": "Sync reminder (optional)",
+              "reminder_time": "Reminder time"
+            },
+            "data_description": {
+              "notify_entity": "Leave empty to receive nothing. The text may show on the lock screen.",
+              "notify_reports": "An unticked report only shows on the card.",
+              "sync_nudge": "For the midday and evening reports, once per report. Tap the notification to open Garmin Connect.",
+              "reminder_entity": "Tells this phone, once a day, that the watch has not sent last night yet. Tap the notification to open Garmin Connect. Leave empty for no reminder.",
+              "reminder_time": "Only used when a phone is chosen above."
+            }
+          },
+          "bedroom": {
+            "name": "Bedroom",
+            "description": "Optional, and not sent to the AI by default.",
+            "data": {
+              "bedroom_sensor": "Bedroom temperature sensor (optional)",
+              "bedroom_humidity": "Bedroom humidity sensor (optional)"
+            },
+            "data_description": {
+              "bedroom_sensor": "Compares your cooler and warmer nights. Empty: nothing shows on the card.",
+              "bedroom_humidity": "The same comparison between drier and more humid nights. Independent of temperature."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "midday_range": "The midday time must be between 11:00 and 13:00.",
+      "evening_range": "The evening time must be between 18:00 and 22:00.",
+      "no_phone": "Choose a phone to receive the sync requests."
     }
   },
   "selector": {
@@ -84,8 +131,17 @@
     "reports": {
       "options": {
         "morning": "In the morning",
+        "midday": "At midday",
+        "evening": "In the evening",
         "activity": "After a session",
-        "weekly": "On Sunday evening"
+        "weekly": "On Sunday evening, weekly review",
+        "manual": "On demand, with the button"
+      }
+    },
+    "morning_mode": {
+      "options": {
+        "fixed": "At a fixed time",
+        "wake": "After waking up"
       }
     }
   },

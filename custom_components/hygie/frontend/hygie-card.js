@@ -1,6 +1,6 @@
-/* Hygie card 1.0.0 */
+/* Hygie card 1.1.0 */
 (() => {
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['corps','Corps'],['activite','Activité'],['entrainement','Entraînement'],['seances','Dernières séances']];
   // Ready-made choices of blocks. Compact is drawn on its own: the rings and the sentence of the day.
   const VIEWS = [['full','Complet'],['essential','Essentiel : forme, journée et sommeil',['forme','journee','sommeil']],['sport','Sport : forme, journée, entraînement, séances et activité',['forme','journee','entrainement','seances','activite']],['health','Santé : forme, ma normale, sommeil, cœur, stress et corps',['forme','normale','sommeil','coeur','stress','corps']],['compact','Compact : les anneaux et la phrase du jour']];
@@ -14,7 +14,7 @@
 
   // Texts are written in French; EN translates them. Every other language gets English.
   const EN = {
-    'Contenu':'Content', 'Apparence':'Appearance', 'Affichage':'View', 'Personnalisé':'Custom', 'Complet':'Full', 'Essentiel : forme, journée et sommeil':'Essential: form, day and sleep',
+    'Contenu':'Content', 'Point de midi':'Midday update', 'Bilan du soir':'Evening review', 'Apparence':'Appearance', 'Affichage':'View', 'Personnalisé':'Custom', 'Complet':'Full', 'Essentiel : forme, journée et sommeil':'Essential: form, day and sleep',
     'Sport : forme, journée, entraînement, séances et activité':'Sport: form, day, training, workouts and activity', 'Santé : forme, ma normale, sommeil, cœur, stress et corps':'Health: form, my normal, sleep, heart, stress and body', 'Compact : les anneaux et la phrase du jour':'Compact: the rings and the sentence of the day',
     'Un modèle tout prêt, ou « Personnalisé » pour choisir les blocs. Vide : tous les blocs.':'A ready-made choice, or “Custom” to pick the blocks. Empty: every block.', 'Blocs à afficher':'Blocks to show', 'Dans l’ordre où tu les ajoutes. Vide : tous les blocs.':'In the order you add them. Empty: every block.',
     'Mesures à masquer':'Readings to hide', 'Pour un écran que tout le monde voit. Le rapport de l’IA peut encore en parler.':'For a screen that everyone can see. The AI report may still mention them.', 'Personne à afficher':'Person to show', 'À laisser vide si tu es seul à utiliser Hygie.':'Leave empty if you are the only one using Hygie.', 'Désactivé : seulement les chiffres.':'Off: numbers only.',
@@ -78,7 +78,7 @@
   const FOCUS = {aerobic_low_shortage:'Manque d’endurance douce',aerobic_high_shortage:'Manque d’intensité aérobie',anaerobic_shortage:'Manque d’anaérobie',aerobic_low_focus:'Axé endurance douce',aerobic_high_focus:'Axé intensité aérobie',anaerobic_focus:'Axé anaérobie',balanced:'Équilibré',above_targets:'Au-dessus des cibles',below_targets:'Sous les cibles'};
   const TINT = {walk:'calm','heart-outline':'heat','weather-night':'wind','head-heart-outline':'level2','chart-timeline-variant':'cold','scale-bathroom':'level1',dumbbell:'calm','text-box-outline':'wind','tune-variant':'level1'};
   const USUAL = {rhr:['Pouls au repos','bpm'],hrv:['VFC de la nuit','ms'],resp:['Respiration, hier','par min'],spo2:['Oxygène moyen, hier','%'],sleep:['Sommeil',''],stress:['Stress moyen, hier','']};
-  const KIND = {morning:'Rapport du matin',activity:'Après la séance',weekly:'Bilan de la semaine',manual:'Rapport'};
+  const KIND = {morning:'Rapport du matin',midday:'Point de midi',evening:'Bilan du soir',activity:'Après la séance',weekly:'Bilan de la semaine',manual:'Rapport'};
 
   const CSS = `
   :host{display:block;color:var(--primary-text-color,#26334b);font-family:var(--paper-font-body1_-_font-family,inherit);
