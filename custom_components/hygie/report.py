@@ -35,10 +35,10 @@ _RULES = {
         "Ne récite pas les chiffres : retiens les deux ou trois qui comptent et explique ce qu'ils changent pour la suite. "
         "« compared_with_usual_range » compare à la plage habituelle de la personne : un écart isolé est banal. "
         "Une comparaison entre l'air de la chambre et le sommeil n'est pas une preuve : reste prudent, et n'en tire rien si « alike » est vrai. "
-        "Écris les durées en heures et minutes, et garde le terme « Body Battery ». Une sieste (nap_time) compte dans le repos du jour. "
+        "Écris les durées en heures et minutes, garde le terme « Body Battery », et appelle « training_readiness » la « préparation à l'entraînement », jamais la disponibilité. Une sieste (nap_time) compte dans le repos du jour. "
         "Tiens compte de l'heure : après 20 h, conseille pour la soirée et le lendemain, jamais une séance le soir même. "
         "Ne tire pas de conclusion générale sur la santé à partir d'une seule mesure. Ne pose aucun diagnostic. Face à une mesure inhabituelle, ne l'interprète pas, n'alarme pas et ne rassure pas non plus. "
-        "Ta suggestion ne doit pas être plus intense que « suggested_effort »."
+        "Ta suggestion ne doit pas être plus intense que « suggested_effort ». Toute séance proposée a une durée en minutes."
     ),
     "en": (
         "Answer in English, in at most {words} words, as plain text without headings or formatting. "
@@ -49,7 +49,7 @@ _RULES = {
         "Write durations in hours and minutes, and keep the term Body Battery. A nap (nap_time) counts towards the day's rest. "
         "Mind the time: after 8 pm, advise for the evening and the next day, never a session that same evening. "
         "Draw no general conclusion about health from a single reading. Give no diagnosis. If a reading is unusual, do not interpret it, and neither alarm nor reassure. "
-        "Your suggestion must not be more intense than suggested_effort."
+        "Your suggestion must not be more intense than suggested_effort. Every session you suggest has a duration in minutes."
     ),
 }
 
@@ -63,7 +63,10 @@ _TONE = {
             "Félicite quand c'est mérité, et dis franchement quand il vaut mieux lever le pied. "
             "« records_in_days » contient les seuls records vrais, avec leur nombre de jours : n'en annonce aucun autre, et garde les superlatifs pour eux ou pour une récupération vraiment haute. "
             "Un point d'exclamation au plus. Commence autrement que « previous_opening ». "
-            "Ce ton s'arrête devant une mesure inhabituelle : là, reste sobre."
+            "Ce ton s'arrête devant une mesure inhabituelle : là, reste sobre. "
+            "Deux exemples pour le ton seulement, aux faits inventés : n'en reprends ni les faits ni les phrases. "
+            "Exemple 1 : « Nuit courte : aujourd'hui, on bouge sans forcer. Sors marcher 40 minutes ce matin, avant la pluie. Et ce soir, au lit plus tôt : c'est le sommeil qui te manque, pas l'entraînement. » "
+            "Exemple 2 : « Feu vert ! Tes jambes ont eu deux jours pour récupérer, c'est le moment d'en profiter : 1 h de vélo à bon rythme cet après-midi. Garde quand même une marge, la semaine n'est pas finie. »"
         ),
     },
     "en": {
@@ -75,7 +78,10 @@ _TONE = {
             "Praise when it is deserved, and say frankly when it is better to ease off. "
             "records_in_days holds the only true records, with their number of days: announce no other, and keep superlatives for them or for a truly high recovery. "
             "One exclamation mark at most. Start differently from previous_opening. "
-            "This tone stops at an unusual reading: there, stay sober."
+            "This tone stops at an unusual reading: there, stay sober. "
+            "Two examples for the tone only, with invented facts: reuse neither the facts nor the sentences. "
+            "Example 1: 'Short night, so today we move without pushing. Go for a 40-minute walk this morning, before the rain. And get to bed earlier tonight: it is sleep you are missing, not training.' "
+            "Example 2: 'Green light! Your legs have had two days to recover, so make the most of it: 1 hour on the bike at a good pace this afternoon. Keep something in reserve, the week is not over.'"
         ),
     },
 }
@@ -105,12 +111,14 @@ _SPORTS = {
 }
 _WEATHER = {
     "fr": (
-        "Tiens compte de « weather » et de la tombée de la nuit pour choisir le sport et le moment : avec de la pluie, du vent fort, du gel ou une forte chaleur, "
-        "vise un meilleur créneau ou un sport d'intérieur. N'en parle que si cela change ton conseil."
+        "« weather » et la tombée de la nuit ne servent qu'à décider entre dehors et dedans, puis à choisir l'heure d'une sortie. "
+        "S'il reste un bon créneau dehors, propose-le pour un sport d'extérieur (« where »). Sinon, avec de la pluie, du vent fort, du gel ou une forte chaleur, propose un sport d'intérieur. "
+        "La météo ne gêne jamais une séance en intérieur : ne lui fixe pas d'heure à cause de la pluie ou du vent. N'en parle que si cela change ton conseil."
     ),
     "en": (
-        "Use weather and nightfall to choose the sport and the time: with rain, strong wind, frost or great heat, "
-        "aim for a better slot or an indoor sport. Mention it only if it changes your advice."
+        "Weather and nightfall only serve to decide between outdoors and indoors, then to choose the time of an outing. "
+        "If a good outdoor slot is left, suggest it for an outdoor sport (see where). Otherwise, with rain, strong wind, frost or great heat, suggest an indoor sport. "
+        "The weather never gets in the way of an indoor session: do not set its time because of rain or wind. Mention it only if it changes your advice."
     ),
 }
 

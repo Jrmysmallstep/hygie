@@ -1206,3 +1206,17 @@ def test_every_choice_has_a_name():
         assert list(chosen["sports"]["options"]) == list(SPORTS) and len(SPORTS) == 42
         assert list(chosen["goal"]["options"]) == GOALS == ["none", *_GOAL[lang]]
         assert list(chosen["tone"]["options"]) == TONES == list(_TONE[lang])
+
+
+def test_instructions_follow_the_settings():
+    """The weather must never set the time of an indoor session, and the examples belong to the coach."""
+    from custom_components.hygie.report import build_instructions
+
+    rain = {"weather": {"today": [{"at": "14:00", "sky": "rainy"}]}}
+    for lang, indoor, minutes, example in (
+        ("fr", "ne gêne jamais une séance en intérieur", "durée en minutes", "Exemple 1"),
+        ("en", "never gets in the way of an indoor session", "duration in minutes", "Example 1"),
+    ):
+        coach, neutral = (build_instructions("morning", rain, lang, True, tone) for tone in ("coach", "neutral"))
+        assert indoor in coach and indoor in neutral and indoor not in build_instructions("morning", {}, lang)
+        assert minutes in coach and minutes in neutral and example in coach and example not in neutral
