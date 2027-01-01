@@ -1,4 +1,8 @@
-"""Hygie: health and sport at a glance, from the sensors you already have."""
+"""Hygie: health and sport at a glance, from the sensors you already have.
+
+Copyright (C) 2026-2027 Jrmysmallstep
+SPDX-License-Identifier: GPL-3.0-or-later
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,5 @@
-/* Hygie card 1.1.0 */
+/* Hygie card. Copyright (C) 2026-2027 Jrmysmallstep. SPDX-License-Identifier: GPL-3.0-or-later
+   https://github.com/Jrmysmallstep/hygie */
 (() => {
   const VERSION = '1.4.0';
   const SECTIONS = [['forme','Forme du jour'],['journee','Ma journée'],['rapport','Rapport IA'],['normale','Ma normale'],['sommeil','Sommeil'],['coeur','Cœur et oxygène'],['stress','Stress'],['corps','Corps'],['activite','Activité'],['entrainement','Entraînement'],['sortie','Dernière sortie'],['seances','Dernières séances']];
