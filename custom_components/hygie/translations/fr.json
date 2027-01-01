@@ -72,6 +72,18 @@
               "weather": "Pour proposer un meilleur créneau ou un sport d’intérieur. Les prévisions et l’heure approximative de la nuit sont transmises à l’IA, jamais le nom du lieu."
             }
           },
+          "outing": {
+            "name": "Dernière sortie",
+            "description": "Le parcours, les chiffres et la comparaison avec vos sorties proches. Éteint par défaut, car un tracé montre souvent où l’on habite.",
+            "data": {
+              "outing": "Afficher le bloc « Dernière sortie »",
+              "outing_ai": "Ajouter l’analyse de la sortie par l’IA"
+            },
+            "data_description": {
+              "outing": "Le tracé reste dans Home Assistant, où les autres utilisateurs peuvent le voir. Le fond de carte vient d’OpenStreetMap.",
+              "outing_ai": "Rédigée avec le rapport « Après une séance », sans appel supplémentaire. Si ce rapport est éteint : un appel par sortie. Demande l’interrupteur « Analyse IA » et la donnée « Entraînement et séances ». Le tracé et le lieu ne sont jamais envoyés."
+            }
+          },
           "schedule": {
             "name": "Rapports",
             "description": "Chaque rapport fait un appel à l’IA.",

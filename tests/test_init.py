@@ -172,7 +172,7 @@ async def test_config_flow(hass, person):
     options = await hass.config_entries.options.async_init(result["result"].entry_id)
     done = await hass.config_entries.options.async_configure(options["flow_id"],
         {"ai": {"categories": ["sleep"]}, "schedule": {"reports": ["weekly"], "morning_time": "07:30:00"},
-         "phone": {}, "bedroom": {}, "coach": {}})
+         "phone": {}, "bedroom": {}, "coach": {}, "outing": {}})
     assert done["type"] is FlowResultType.CREATE_ENTRY
     assert done["data"]["reports"] == ["weekly"] and done["data"]["morning_time"] == "07:30:00"
     assert done["data"]["morning_mode"] == "fixed" and done["data"]["wake_delay"] == 15
@@ -630,7 +630,7 @@ async def test_options_are_checked_and_keep_saved_values(hass, person):
         assert next(k for k in fields if k == "reports").description == {"suggested_value": ["evening"]}
         return await hass.config_entries.options.async_configure(flow["flow_id"], {
             "ai": {}, "schedule": {"reports": ["evening"], **schedule},
-            "phone": {"sync_nudge": schedule.get("midday_time") is None}, "bedroom": {}, "coach": {}})
+            "phone": {"sync_nudge": schedule.get("midday_time") is None}, "bedroom": {}, "coach": {}, "outing": {}})
 
     assert (await save(midday_time="10:59:00"))["errors"] == {"base": "midday_range"}
     assert (await save(midday_time="12:30:00", evening_time="22:30:00"))["errors"] == {"base": "evening_range"}
@@ -828,7 +828,7 @@ def test_texts_match_in_both_languages():
         shown = text["options"]["step"]["init"]["sections"]
         assert {name: list(part["data"]) for name, part in shown.items()} == {
             name: [str(key) for key in fields] for name, fields in SECTIONS.items()}
-        assert set(text["selector"]["reports"]["options"]) == set(NOTIFIED) == set(_TASK[lang])
+        assert set(text["selector"]["reports"]["options"]) == set(NOTIFIED) == set(_TASK[lang]) - {"outing"}
 
 
 # Invented nights: 22:40 to 06:10 (450 minutes), then a 50-minute doze the same evening.
@@ -1181,7 +1181,7 @@ async def test_sports_are_ticked_and_stay_removed(hass, person):
     flow = hass.config_entries.options
     form = await flow.async_init(entry.entry_id)
     assert ticked(form) == ["mountain_biking"]
-    parts = {"ai": {}, "schedule": {}, "phone": {}, "bedroom": {}}
+    parts = {"ai": {}, "outing": {}, "schedule": {}, "phone": {}, "bedroom": {}}
     done = await flow.async_configure(form["flow_id"], {**parts, "coach": {"sports": ["yoga", "  Ski   nautique ", "yoga"]}})
     assert done["data"]["sports"] == ["yoga", "Ski nautique"] and done["data"]["sports_known"] == ["mountain_biking"]
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -1220,3 +1220,158 @@ def test_instructions_follow_the_settings():
         coach, neutral = (build_instructions("morning", rain, lang, True, tone) for tone in ("coach", "neutral"))
         assert indoor in coach and indoor in neutral and indoor not in build_instructions("morning", {}, lang)
         assert minutes in coach and minutes in neutral and example in coach and example not in neutral
+
+
+# --- the latest outing. Invented rides, in the middle of the ocean. ---
+
+def ride(ident, days, km, climb, minutes, hr, **extra):
+    return {"activityId": ident, "activityName": f"{SECRET} VTT", "locationName": SECRET, "activityType": "mountain_biking",
+            "startTime": (dt_util.utcnow() - timedelta(days=days)).isoformat(), "startLatitude": 10.5, "startLongitude": -140.5,
+            "distance": km * 1000, "elevationGain": climb, "movingDuration": minutes * 60, "averageHR": hr,
+            "activityTrainingLoad": 150, "hrTimeInZone_2": 1200, "hrTimeInZone_3": 1800, **extra}
+
+
+def compared(*rides):
+    from custom_components.hygie.outing import describe, parse_outings, remember
+
+    return describe(remember({}, parse_outings(list(rides), dt_util.UTC), dt_util.utcnow().date()))["comparison"]
+
+
+def test_outings_are_compared_only_with_similar_ones():
+    last = ride(9, 1, 25, 500, 90, 148)
+    found = compared(last, ride(1, 10, 24, 460, 96, 154), ride(2, 20, 26, 540, 99, 152), ride(3, 5, 25, 60, 50, 170),
+                     ride(4, 6, 25, 500, 60, 120, activityType="e_bike_mountain"), ride(5, 7, 50, 1000, 200, 150))
+    assert found["kind"] == "similar" and found["count"] == 2
+    assert found["rows"] == {"speed": [16.67, 15.38], "hr": [148, 153], "climbing": [333, 307]}
+    # One fifth of a small climb means nothing: 20 m and 50 m are both flat, and climbing speed is left out.
+    flat = compared(ride(9, 1, 25, 20, 60, 140), ride(1, 9, 25, 50, 62, 141))
+    assert flat["kind"] == "similar" and "climbing" not in flat["rows"]
+
+
+def test_a_big_outing_is_not_a_decline():
+    earlier = [ride(1, 30, 20, 400, 60, 165), ride(2, 40, 22, 200, 62, 163), ride(3, 50, 24, 90, 55, 170)]
+    found = compared(ride(9, 1, 48, 1000, 170, 150), *earlier)
+    assert found["kind"] == "usual" and "speed" not in found["rows"]
+    assert found["size"] == 2.18 and found["longest_in_days"] == 49
+    assert found["rows"]["climbing"] == [353, 297]  # the flat ride does not count
+    assert compared(ride(9, 1, 48, 1000, 170, 150), *earlier[:2]) is None
+    # A longer one three days earlier: no record.
+    assert "longest_in_days" not in compared(ride(9, 1, 48, 1000, 170, 150), *earlier, ride(4, 4, 80, 1500, 300, 150))
+
+
+def test_only_gps_activities_are_outings_and_nothing_personal_is_kept():
+    from custom_components.hygie.outing import for_ai, parse_outings, remember
+
+    raw = [ride(1, 3, 20, 300, 60, 150), ride(2, 2, 20, 300, 60, 150, startLatitude=None),
+           ride(3, 2, 0.1, 0, 5, 90), ride(4, 2, 20, 300, 0, 90), {"activityId": 5}, None, "x"]
+    found = parse_outings(raw, dt_util.UTC)
+    assert list(found) == ["1"]
+    assert SECRET not in str(found) and "140.5" not in str(found) and "10.5" not in str(found)
+    assert for_ai(found, dt_util.UTC)["comparison"] == "no comparable outing yet"
+    assert parse_outings("no", dt_util.UTC) == {} and for_ai({}, dt_util.UTC) is None
+    skiing = parse_outings([ride(6, 1, 30, 4000, 200, 120, activityType="resort_skiing")], dt_util.UTC)
+    assert skiing["6"]["climb"] is None
+    assert remember({"old": {"start": "2001-01-01T00:00:00+00:00"}}, found, dt_util.utcnow().date()) == found
+
+
+def test_route_is_light_and_belongs_to_the_outing():
+    import math
+
+    from custom_components.hygie.outing import ROUTE_POINTS, route_of, simplify
+
+    loop = [{"lat": 10.5 + math.sin(i / 800) / 20 + math.sin(i) / 900, "lon": -140.5 + (math.cos(i / 800) - 1) / 20} for i in range(5000)]
+    line = simplify(loop)
+    assert 20 < len(line) <= ROUTE_POINTS and line[0] == [10.5, -140.5]
+    assert route_of(ride(1, 1, 20, 0, 60, 120), loop) == line
+    assert route_of(ride(1, 1, 20, 0, 60, 120, startLatitude=12), loop) == []
+    assert simplify([{"lat": "x"}, None, {"lat": 1, "lon": 1}]) == [] and simplify(None) == []
+    assert len(simplify([{"lat": 10.5, "lon": -140.5}] * 50)) == 2
+
+
+ROUTE = [{"lat": 10.5, "lon": -140.5}, {"lat": 10.55, "lon": -140.45}, {"lat": 10.5, "lon": -140.4}]
+
+
+@pytest.fixture
+def show(hass, person):
+    """Garmin announces activities, newest first, with the route of the latest."""
+    registry, garmin = er.async_get(hass), hass.config_entries.async_entries("garmin_connect")[0]
+    route = registry.async_get_or_create("sensor", "garmin_connect", "last_activity_route", config_entry=garmin,
+                                         translation_key="last_activity_route").entity_id
+
+    def announce(*activities, points=ROUTE):
+        hass.states.async_set("sensor.garmin_connect_last_activity", "x", activities[0])
+        hass.states.async_set("sensor.garmin_connect_last_activities", 1, {"last_activities": list(activities)})
+        hass.states.async_set(route, len(points), {"polyline": points})
+    return announce
+
+
+def outing(hass):
+    return hass.states.get("sensor.hygie_alex_form_of_the_day").attributes["outing"]
+
+
+async def refresh(hass, entry):
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_outing_is_off_by_default_and_its_route_survives_an_indoor_session(hass, person, show):
+    show(ride(1, 1, 20, 300, 60, 150))
+    entry = await setup(hass, person)
+    assert outing(hass) is None and "route" not in entry.runtime_data.memory
+    assert "1" in entry.runtime_data.memory["outings"]
+    hass.config_entries.async_update_entry(entry, options={"outing": True, "reports": []})
+    await refresh(hass, entry)
+    assert outing(hass)["km"] == 20 and outing(hass)["route"][0] == [10.5, -140.5] and outing(hass)["analysis"] is None
+    gym = {**ride(2, 0, 0, 0, 40, 110), "activityType": "strength_training", "startLatitude": None, "distance": None}
+    show(gym, ride(1, 1, 20, 300, 60, 150), points=[])
+    await refresh(hass, entry)
+    assert outing(hass)["km"] == 20 and len(outing(hass)["route"]) == 3
+    hass.config_entries.async_update_entry(entry, options={})
+    await refresh(hass, entry)
+    assert outing(hass) is None and "route" not in entry.runtime_data.memory
+
+
+@pytest.mark.parametrize("reports", [["activity"], []])
+async def test_outing_analysis_takes_one_call(hass, person, show, reports):
+    calls = []
+
+    async def generate(call):
+        calls.append(call.data)
+        return {"data": {"report": "Rapport.", "outing": "Belle sortie."} if "structure" in call.data else "Belle sortie."}
+
+    hass.services.async_register("ai_task", "generate_data", generate, supports_response=SupportsResponse.ONLY)
+    show(ride(1, 8, 20, 300, 60, 150))
+    entry = await setup(hass, person, reports=reports, insights=False, outing=True, outing_ai=True, notify_entity="notify.phone")
+    entry.runtime_data.set_ai_enabled(True)
+    await refresh(hass, entry)
+    assert calls == []
+    show(ride(2, 0.1, 20, 310, 55, 145), ride(1, 8, 20, 300, 60, 150))
+    for _ in range(3):
+        await refresh(hass, entry)
+    assert len(calls) == 1 and outing(hass)["analysis"] == "Belle sortie."
+    prompt = calls[0]["instructions"]
+    assert "similar distance and climb" in prompt and SECRET not in prompt and "140.5" not in prompt and "140.4" not in prompt
+    report = entry.runtime_data.report
+    assert (report and report["text"]) == ("Rapport." if reports else None)
+    assert ("structure" in calls[0]) is bool(reports)
+    # Without permission to send the sessions, nothing is shown nor asked.
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "categories": ["sleep"]})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert outing(hass)["analysis"] is None
+
+
+async def test_the_button_catches_up_once_and_an_indoor_session_is_not_an_outing(hass, person, ai, show):
+    show(ride(1, 8, 20, 300, 60, 150))
+    entry = await setup(hass, person, reports=["activity"], outing=True, outing_ai=True)
+    entry.runtime_data.set_ai_enabled(True)
+    await refresh(hass, entry)
+    await hass.services.async_call("button", "press", {"entity_id": "button.hygie_alex_write_a_report"}, blocking=True)
+    assert "outing" in ai[0]["structure"]
+    entry.runtime_data.memory["outing_ai"] = {"id": "1", "text": "Belle sortie."}
+    await hass.services.async_call("button", "press", {"entity_id": "button.hygie_alex_write_a_report"}, blocking=True)
+    assert "outing" not in ai[1]["structure"]
+    gym = {**ride(2, 0.1, 0, 0, 40, 110), "activityType": "strength_training", "startLatitude": None, "distance": None}
+    show(gym, ride(1, 8, 20, 300, 60, 150), points=[])
+    await refresh(hass, entry)
+    assert len(ai) == 3 and "outing" not in ai[2]["structure"] and outing(hass)["analysis"] == "Belle sortie."

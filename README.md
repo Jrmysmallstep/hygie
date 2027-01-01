@@ -14,7 +14,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **1.3.1**. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **1.4.0**. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -30,6 +30,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 | **Sommeil** | Score, durée, phases en totaux ou en ligne de temps, stress au fil de la nuit, calme de la nuit, pic de VFC, siestes, température de la peau, régularité des horaires et, si vous le voulez, lien avec la température et l'humidité de la chambre |
 | **Stress** | Répartition du jour et tendance sur 4 semaines |
 | **Entraînement** | Statut, VFC, VO₂ max, acclimatation à la chaleur et à l'altitude, charge et équilibre de charge |
+| **Dernière sortie** | Si vous l'activez : carte du parcours, dénivelé, vitesse, zones cardiaques, comparaison avec vos sorties proches et analyse par l'IA |
 | **Dernières séances** | Durée, distance et pouls moyen |
 
 Un bloc sans donnée disparaît : la carte s'adapte à votre matériel.
@@ -96,7 +97,7 @@ title: Santé
 |---|---|---|
 | `title` | Titre de la carte | `Santé` (`Health` en anglais) |
 | `view` | Modèle tout prêt : `full`, `essential`, `sport`, `health`, `compact`, ou `custom` pour choisir les blocs | Tous les blocs |
-| `sections` | Avec `custom` ou sans `view`, blocs à afficher, dans l'ordre : `forme`, `journee`, `rapport`, `normale`, `sommeil`, `coeur`, `stress`, `corps`, `activite`, `entrainement`, `seances` | Tous |
+| `sections` | Avec `custom` ou sans `view`, blocs à afficher, dans l'ordre : `forme`, `journee`, `rapport`, `normale`, `sommeil`, `coeur`, `stress`, `corps`, `activite`, `entrainement`, `sortie`, `seances` | Tous |
 | `hide` | Mesures à masquer : `weight`, `composition`, `blood_pressure`, `vascular_age`, `fitness_age`, `heart_rate`, `hrv`, `oxygen`, `respiration`, `skin_temperature`, `calories`, `sedentary` | Aucune |
 | `profile` | Personne à afficher : son capteur « Forme du jour » | La première trouvée |
 | `show_graphs` | Affiche la frise et les graphiques | `true` |
@@ -133,6 +134,23 @@ Il part de la préparation à l'entraînement ou, à défaut, de la Body Battery
 
 Hygie calcule votre plage habituelle sur les quatre dernières semaines (moyenne plus ou moins 1,5 écart type) et y place la dernière mesure. Il faut 14 jours de données. Environ un jour sur sept sort de la plage par simple hasard : c'est un repère personnel, pas une alerte de santé.
 
+## La dernière sortie (facultatif)
+
+Dans **Hygie > Configurer > Dernière sortie**, deux options, éteintes par défaut : le **bloc**, et l'**analyse par l'IA**.
+
+![La dernière sortie](docs/images/sortie.png)
+
+| Cas | Ce qu'affiche Hygie |
+|---|---|
+| **Des sorties proches existent** : même sport, distance à 15 % près et dénivelé à 20 % près (ou 40 m) | Vitesse, pouls et montée par heure, comparés à la moyenne des 5 dernières au plus |
+| **Aucune n'est proche**, mais au moins 3 sorties du même sport sur un an | La taille de la sortie, le pouls et la montée par heure. Jamais la vitesse : rouler moins vite sur une plus grande sortie est normal |
+| **Trop peu de sorties** | Les chiffres seuls |
+
+- **Les comparaisons s'enrichissent avec le temps :** Garmin ne donne que vos dix dernières activités. Hygie garde ensuite les chiffres de chaque sortie GPS pendant 400 jours au plus, sans son nom ni son lieu.
+- **La carte** vient de la dernière activité seulement. Elle apparaît donc à votre prochaine sortie GPS, puis reste affichée même après une séance en intérieur.
+- **Un écart n'est pas une preuve :** le terrain, le vent et la chaleur jouent aussi.
+- Si vous avez choisi vos blocs à la main, ajoutez **Dernière sortie** à la liste.
+
 ## La chambre (facultatif)
 
 Dans **Hygie > Configurer**, choisissez un capteur de température, un capteur d'humidité, ou les deux. Hygie compare alors vos nuits les plus fraîches aux plus chaudes, et les plus sèches aux plus humides : durée de sommeil, gain de Body Battery et température de la peau. Garmin ne donne cette dernière que pour la nuit passée : la comparaison se construit donc au fil des nuits, et n'est jamais envoyée à l'IA.
@@ -144,10 +162,22 @@ Dans **Hygie > Configurer**, choisissez un capteur de température, un capteur d
 
 ## L'analyse IA (facultative)
 
-**Elle est éteinte par défaut.** Il faut une intégration qui fournit une entité `ai_task` : Google, OpenAI, Anthropic, ou Ollama pour rester en local.
+**Elle est éteinte par défaut.** Il faut une intégration qui fournit une entité `ai_task` : Google Gemini, OpenAI, Anthropic, ou Ollama pour rester en local.
 
-1. **Hygie > Configurer** : choisissez le modèle, les données transmises et les rapports voulus.
-2. Allumez l'interrupteur **Analyse IA**.
+### Configurer l'IA
+
+Exemple avec Google Gemini, qui propose une clé gratuite :
+
+1. Créez une clé sur [Google AI Studio](https://aistudio.google.com/app/apikey). Gardez-la pour vous.
+2. Dans Home Assistant : **Paramètres > Appareils et services > Ajouter une intégration > Google Gemini**, puis collez la clé.
+3. Vérifiez que l'intégration contient une ligne **AI Task**. Sinon, ajoutez-la depuis son menu. C'est toujours nécessaire avec Ollama.
+4. **Hygie > Configurer > Intelligence artificielle** : choisissez ce modèle et les données transmises.
+5. Allumez l'interrupteur **Analyse IA** de Hygie, puis touchez **Rédiger un rapport** pour essayer.
+
+- **Changer d'IA :** choisissez un autre modèle au même endroit, quand vous voulez. Vos données et vos réglages restent en place.
+- **Modèle plus ou moins puissant :** il change la qualité du texte, pas les chiffres, qui sont calculés par Hygie.
+- **Abonnement Gemini :** il ne s'applique pas à une clé API, que Google gère et facture à part.
+- **Clé gratuite de Google :** les demandes sont limitées, et Google peut utiliser les textes pour améliorer ses produits.
 
 Chaque rapport s'accompagne d'une phrase dans chaque bloc de la carte, le tout en un seul appel à l'IA.
 
@@ -203,6 +233,7 @@ Les liens vers Garmin Connect ne demandent aucune autorisation particulière sur
 - Rien n'est envoyé à une IA tant que l'interrupteur est éteint.
 - Vous choisissez les catégories transmises. **Le poids, la tension et l'air de la chambre sont décochés par défaut.**
 - Votre nom, le nom de vos séances, les lieux et les tracés GPS ne sont jamais envoyés.
+- Le tracé de la dernière sortie n'est enregistré que si vous activez ce bloc. Il montre souvent où vous habitez, et les autres utilisateurs de votre Home Assistant peuvent le voir. Le fond de carte est demandé à OpenStreetMap, qui reçoit donc la zone affichée.
 - Si vous choisissez une entité météo, l'IA reçoit les prévisions et l'heure de la nuit à la demi-heure près, sans le nom du lieu.
 - Avec un service en ligne, les données cochées quittent votre domicile et suivent les conditions de ce fournisseur.
 - Les autres utilisateurs de votre Home Assistant peuvent voir ces capteurs, même si la carte leur est masquée.

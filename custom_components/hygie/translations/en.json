@@ -72,6 +72,18 @@
               "weather": "To suggest a better slot or an indoor sport. The forecast and the approximate time of nightfall are sent to the AI, never the name of the place."
             }
           },
+          "outing": {
+            "name": "Latest outing",
+            "description": "The route, the figures and how it compares with similar outings. Off by default, because a route often shows where you live.",
+            "data": {
+              "outing": "Show the “Latest outing” block",
+              "outing_ai": "Add the AI analysis of the outing"
+            },
+            "data_description": {
+              "outing": "The route stays in Home Assistant, where other users can see it. The map background comes from OpenStreetMap.",
+              "outing_ai": "Written together with the “After a session” report, without an extra call. If that report is off: one call per outing. Needs the “AI analysis” switch and the “Training and sessions” data. The route and the place are never sent."
+            }
+          },
           "schedule": {
             "name": "Reports",
             "description": "Each report takes one AI call.",

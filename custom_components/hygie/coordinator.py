@@ -22,17 +22,18 @@ from .analysis import Day, Session, allowed_reasons, analyse, parse_sessions, tr
 from .const import (
     CATEGORIES, CONF_AI_TASK_ENTITY, CONF_BEDROOM_HUMIDITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_EVENING_TIME,
     CONF_GARMIN_DEVICE, CONF_GOAL, CONF_INSIGHTS, CONF_MIDDAY_TIME, CONF_MORNING_MODE, CONF_MORNING_TIME, CONF_NOTIFY_ENTITY,
-    CONF_NOTIFY_REPORTS, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_SPORTS,
+    CONF_NOTIFY_REPORTS, CONF_OUTING, CONF_OUTING_AI, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_SPORTS,
     CONF_SPORTS_KNOWN, CONF_SYNC_NUDGE, CONF_TONE, CONF_WAKE_DELAY, CONF_WEATHER, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES, DEFAULT_EVENING_TIME, DEFAULT_MIDDAY_TIME, DEFAULT_MORNING_TIME,
     DEFAULT_REMINDER_TIME, DEFAULT_REPORTS, DEFAULT_WAKE_DELAY, DOMAIN, GOAL_NONE, MODE_WAKE, NOTIFIED, REPORT_ACTIVITY,
-    REPORT_EVENING, REPORT_MANUAL, REPORT_MIDDAY, REPORT_MORNING, REPORT_WEEKLY, TONE_COACH, TONE_NEUTRAL,
+    REPORT_EVENING, REPORT_MANUAL, REPORT_MIDDAY, REPORT_MORNING, REPORT_OUTING, REPORT_WEEKLY, TONE_COACH, TONE_NEUTRAL,
 )
 from .history import (
     BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, add_battery, announced_night, bedroom, compared_with_usual, find_night,
     has_event, merge_day, missing_days, night_averages, night_minutes, parse_day, parse_stages, public_history,
     recent_events, records, regularity, set_night, trends, with_sessions,
 )
-from .report import build_data, build_instructions, build_structure, forecast, parse_answer
+from .outing import describe, for_ai, latest, parse_outings, remember, route_of
+from .report import build_data, build_instructions, build_structure, forecast, parse_answer, parse_outing
 from .sources import GARMIN, WITHINGS, find_sources
 from .sports import favourites, seen_sports
 
@@ -90,6 +91,7 @@ class HygieData:
     bedroom: dict[str, Any] | None = None
     battery: list[list[int]] = field(default_factory=list)
     stages: list[list[Any]] = field(default_factory=list)
+    outing: dict[str, Any] | None = None
 
 
 class HygieCoordinator(DataUpdateCoordinator[HygieData]):
@@ -191,6 +193,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         data = HygieData(sources, day, await self._async_weight_trend(sources.get("weight")), self._load(sources))
         self._remember_today()
         self._remember_sports(day)
+        self._remember_outings(sources)
         self._read_battery(sources)
         self._read_night(sources)
         await self._async_read_bedroom()
@@ -205,6 +208,53 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         if (seen := seen_sports(known, day.sessions, dt_util.get_default_time_zone())) != known:
             self.memory["sports"] = seen
             self._save()
+
+    def _remember_outings(self, sources: dict[str, str]) -> None:
+        """Keep each outing, for the comparisons. The route is kept only if the person wants to see it."""
+        tz, known = dt_util.get_default_time_zone(), self.memory.get("outings", {})
+        states = {key: self.hass.states.get(sources.get(key, "")) for key in ("last_activities", "last_activity", "last_activity_route")}
+        listed = states["last_activities"].attributes.get("last_activities") if states["last_activities"] else None
+        activity = dict(states["last_activity"].attributes) if states["last_activity"] else {}
+        found = parse_outings([*(listed if isinstance(listed, list) else []), activity], tz)
+        if (outings := remember(known, found, dt_util.now().date())) != known:
+            self.memory["outings"] = outings
+            self._save()
+        if not self.config_entry.options.get(CONF_OUTING):
+            if {"route", "outing_ai"} & self.memory.keys():
+                self.memory.pop("route", None)
+                self.memory.pop("outing_ai", None)
+                self._save()
+            return
+        # Garmin gives the route of the very latest activity only: keep it while indoor sessions follow.
+        ident = str(activity.get("activityId"))
+        if ident in outings and (state := states["last_activity_route"]):
+            line = route_of(activity, state.attributes.get("polyline"))
+            if line and self.memory.get("route") != (route := {"id": ident, "line": line}):
+                self.memory["route"] = route
+                self._save()
+
+    def _outing(self, sources: dict[str, str]) -> dict[str, Any] | None:
+        outings = self.memory.get("outings", {})
+        if not self.config_entry.options.get(CONF_OUTING) or not (shown := describe(outings)):
+            return None
+        route = self.memory.get("route", {})
+        shown["route"] = route.get("line") if route.get("id") == latest(outings) else []
+        shown["route_possible"] = "last_activity_route" in sources
+        return shown
+
+    @property
+    def outing_analysis(self) -> str | None:
+        """What the AI wrote about the outing on screen."""
+        written = self.memory.get("outing_ai", {})
+        return written.get("text") if self._comments_outings and written.get("id") == latest(self.memory.get("outings", {})) else None
+
+    @property
+    def _comments_outings(self) -> bool:
+        options = self.config_entry.options
+        return bool(
+            self.ai_enabled and options.get(CONF_OUTING) and options.get(CONF_OUTING_AI)
+            and "training" in options.get(CONF_CATEGORIES, DEFAULT_CATEGORIES)
+        )
 
     @property
     def sports(self) -> dict[str, str]:
@@ -242,6 +292,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         data.bedroom = self._bedroom()
         data.battery = self.memory.get("battery", [])
         data.stages = self.memory.get("stages", {}).get("list", [])
+        data.outing = self._outing(data.sources)
 
     @property
     def _bedroom_sensors(self) -> dict[str, str]:
@@ -564,10 +615,12 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
 
         activity, started = self._last_activity(data.sources)
         new_activity = False
+        report = REPORT_ACTIVITY in wanted
+        comment = self._comments_outings and str(activity) == latest(self.memory.get("outings", {}))
         if activity is not None and activity != self.memory.get("activity"):
             recent = started is not None and now - started < timedelta(hours=24)
             new_activity = "activity" in self.memory and recent
-            if not new_activity or not self.ai_enabled or REPORT_ACTIVITY not in wanted:
+            if not new_activity or not self.ai_enabled or not (report or comment):
                 self.memory["activity"] = activity
                 self._save()
                 new_activity = False
@@ -581,7 +634,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             # The session list updates a moment after the latest session; wait for it.
             if not data.day.sessions or data.day.sessions[0].start < started:
                 return
-            self._start(REPORT_ACTIVITY, {"activity": activity}, data)
+            self._start(REPORT_ACTIVITY if report else REPORT_OUTING, {"activity": activity}, data)
         elif REPORT_MORNING in wanted and self._morning_due(now):
             self._start(REPORT_MORNING, {"morning": now.date().isoformat(), "morning_at": now.isoformat()}, data)
         elif REPORT_MIDDAY in wanted and self._midday_due(now, data.sources):
@@ -799,15 +852,26 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             if (last := self.memory.get("report")) and set(last.get("from") or CATEGORIES) <= allowed:
                 advice["previous_opening"] = last["text"][:120]
         payload |= {key: value for key, value in advice.items() if value}
-        insights = options.get(CONF_INSIGHTS, True)
+        outings = self.memory.get("outings", {})
+        # In the same call as the report. The button also catches up with an outing that has no comment yet.
+        commented = (
+            latest(outings) if self._comments_outings and (
+                kind in (REPORT_ACTIVITY, REPORT_OUTING) or (kind == REPORT_MANUAL and self.outing_analysis is None)
+            ) else None
+        )
+        if kind == REPORT_ACTIVITY and str(self._last_activity(sources)[0]) != commented:
+            commented = None
+        if commented:
+            payload["outing"] = for_ai(outings, dt_util.get_default_time_zone())
+        insights = options.get(CONF_INSIGHTS, True) and kind != REPORT_OUTING
         call: dict[str, Any] = {
             "task_name": f"Hygie {kind}",
             "instructions": build_instructions(
                 kind, payload, self.hass.config.language, insights, tone
             ),
         }
-        if insights:
-            call["structure"] = build_structure(payload)
+        if insights or (commented and kind != REPORT_OUTING):
+            call["structure"] = build_structure(payload, insights)
         if entity_id := options.get(CONF_AI_TASK_ENTITY):
             call["entity_id"] = entity_id
         try:
@@ -825,9 +889,16 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             raise
         except Exception as err:
             raise HomeAssistantError(f"AI error: {err}") from err
-        text, sentences = parse_answer((answer or {}).get("data"))
+        written = (answer or {}).get("data")
+        text, sentences = parse_answer(written)
         if not text:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="empty_answer")
+        if commented and (comment := text if kind == REPORT_OUTING else parse_outing(written)):
+            self.memory["outing_ai"] = {"id": commented, "text": comment}
+        if kind == REPORT_OUTING:
+            self._save()
+            self.async_update_listeners()
+            return
         self.memory["report"] = {
             "text": text, "kind": kind, "at": dt_util.utcnow().isoformat(), "insights": sentences,
             "from": sorted(allowed),

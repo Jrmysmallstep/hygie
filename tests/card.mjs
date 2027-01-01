@@ -39,6 +39,8 @@ const form = {
   bedroom: {temperature: {nights: 31, clear: ['gain', 'sleep', 'skin'], low: {average: 18.3, sleep: 446, gain: 54, skin: -.2}, high: {average: 20.6, sleep: 431, gain: 45, skin: .3}}, humidity: {nights: 9}},
   battery: Array.from({length: 40}, (_, i) => [Math.round((NOW - (40 - i) * 12e5) / 1000), i < 20 ? 20 + i : 85 - i]),
   stages: [['light', 0, 60], ['deep', 60, 120], ['light', 120, 300], ['rem', 300, 400], ['awake', 400, 410], ['light', 410, 455]].map(([k, a, b]) => [(+night + a * 6e4) / 1000, (+night + b * 6e4) / 1000, k]),
+  outing: {type: 'mountain_biking', sport: 'mountain_biking', start: `${iso(2)}T10:05:00`, minutes: 90, km: 24.6, climb: 540, hr: 148, load: 186, speed: 16.4, zones: [6, 21, 34, 24, 5], route: [[10.5, -140.5], [10.55, -140.45], [10.5, -140.4]], route_possible: true, analysis: 'OK',
+    comparison: {kind: 'similar', count: 4, rows: {speed: [16.4, 15.6], hr: [148, 153], climbing: [360, 335]}}},
   training_load: {acute: 212, range_low: 175, range_high: 329, focus: 'aerobic_low_shortage'},
 };
 const states = {}, entities = {};
@@ -82,12 +84,12 @@ assert.ok(!/undefined|NaN|\[object/.test(fr + en + de));
 // Ready-made views, compact mode and hidden readings.
 const show = async config => words(await draw('fr', {}, {}, config)), blocks = async config => [...(await draw('fr', {}, {}, config)).matchAll(/<span class="ic"[^]*?<\/span>([^<]+)</g)].map(m => m[1]);
 const all = await blocks({});
-assert.equal(all.length, 11);
+assert.equal(all.length, 12);
 assert.deepEqual(await blocks({view: 'full', sections: ['stress']}), all);
 assert.deepEqual(await blocks({sections: ['stress', 'corps']}), ['Stress', 'Corps']);
 assert.deepEqual(await blocks({view: 'custom', sections: ['stress', 'corps']}), ['Stress', 'Corps']);
 assert.deepEqual(await blocks({view: 'essential', sections: ['stress']}), ['Santé', 'Ma journée', 'Sommeil']);
-assert.deepEqual(await blocks({view: 'sport'}), ['Santé', 'Ma journée', 'Entraînement', 'Dernières séances', 'Activité']);
+assert.deepEqual(await blocks({view: 'sport'}), ['Santé', 'Ma journée', 'Entraînement', 'Dernière sortie', 'Dernières séances', 'Activité']);
 assert.deepEqual(await blocks({view: 'health'}), ['Santé', 'Ma normale', 'Sommeil', 'Cœur et oxygène', 'Stress', 'Corps']);
 assert.deepEqual(await blocks({view: 'compact', sections: ['stress']}), ['Santé']);
 const compact = await show({view: 'compact'});
@@ -129,6 +131,21 @@ const old = known['sensor.form']; for (const stages of [[], form.stages.map(([a,
 const gear = async (user, config = {}) => /data-config/.test(await draw('fr', {user}, {}, config));
 assert.deepEqual([await gear({is_admin: true}), await gear({is_admin: false}), await gear(undefined), await gear({is_admin: true}, {show_settings: false}), await gear({is_admin: true}, {view: 'compact'})], [true, false, false, false, false]);
 
+// The latest outing: hidden until the integration gives it, compared with similar ones or only put in context.
+const trip = async (extra = {}, {lang = 'fr', more = {}, config = {}, change = {}} = {}) => draw(lang, more, {...withForm({outing: extra && {...form.outing, ...extra}}), ...change}, {sections: ['sortie'], ...config});
+assert.deepEqual(await blocks({sections: ['sortie']}), ['Dernière sortie']); assert.doesNotMatch(await trip(null), /Dernière sortie/);
+html = await trip(); text = words(html);
+assert.match(text, /VTT, /); assert.match(text, /24,6 km/); assert.match(text, /540 m/); assert.match(text, /16,4 km\/h/); assert.match(text, /tes 4 sorties comparables/); assert.match(text, /\+0,8 km\/h/); assert.match(text, /−5 bpm/); assert.match(text, /360 m\/h \+25 m\/h/); assert.match(text, /Analyse de la sortie, par IA OK/);
+assert.match(html, /tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png/); assert.match(html, /© OpenStreetMap/); assert.doesNotMatch(html, /class="map dark"/);
+html = await trip({}, {more: {themes: {darkMode: true}, callWS: async q => q.type === 'map_tiles/access_token' ? {token: 'a&"b'} : callWS(q)}}); assert.match(html, /\/api\/map_tiles\/raster\/\d+\/\d+\/\d+\.png\?token=a%26%22b"/); assert.match(html, /class="map dark"/); assert.doesNotMatch(html, /tile\.openstreetmap/);
+text = words(await trip({route: [], analysis: null, comparison: null})); assert.match(text, /après ta prochaine sortie GPS/); assert.match(text, /Pas encore de sortie comparable/); assert.doesNotMatch(text, /par IA/);
+const usualTrip = {km: 48.3, comparison: {kind: 'usual', count: 3, size: 2.2, longest_in_days: 61, rows: {hr: [150, 150], climbing: [377, 340]}}};
+text = words(await trip(usualTrip)); assert.match(text, /Grande sortie : 2,2 fois ta distance habituelle, la plus longue depuis 61 jours/); assert.match(text, /pas une mesure de progrès/); assert.match(text, /150 bpm stable/);
+text = words(await trip({type: 'trail_running', speed: 10, comparison: {kind: 'similar', count: 1, rows: {speed: [10, 9.5]}}})); assert.match(text, /Trail, /); assert.match(text, /Allure moyenne 6:00 \/km/); assert.match(text, /−0:19 \/km/); assert.match(text, /ta sortie comparable/);
+text = words(await trip({}, {lang: 'en', more: {config: {unit_system: {length: 'mi'}}}})); assert.match(text, /15\.3 mi/); assert.match(text, /1,772 ft/); assert.match(text, /10\.2 mi\/h/); assert.match(text, /your 4 similar outings/); assert.doesNotMatch(text, /sortie/);
+assert.doesNotMatch(words(await trip({}, {config: {hide: ['heart_rate']}})), /bpm|zone/i);
+assert.doesNotMatch(await trip({}, {change: {'switch.ai': {...states['switch.ai'], state: 'off'}}}), /class="ana"/);
+
 // Ages: together in the heart block with an arrow, in the training block when there is no heart block.
 const ages = async (sections, step = 7, more = {}) => draw('fr', {callWS: async q => q.type.startsWith('history') ? callWS(q) : weighed(step)(q)}, more, {sections}), arrows = h => [...h.matchAll(/mdi:(arrow-top-right|arrow-bottom-right|minus)"/g)].map(m => m[1]);
 html = await ages(['coeur', 'entrainement']); assert.deepEqual(arrows(html), ['arrow-bottom-right', 'arrow-top-right']); assert.equal(html.match(/Âge physique/g).length, 1); assert.ok(html.indexOf('Âge physique') < html.indexOf('Entraînement')); assert.match(html, /en baisse sur 21 jours/);
@@ -154,14 +171,14 @@ const swap = (o, [k, ...rest]) => { if (k === '*') return o.map(v => rest.length
 let tried = 0;
 for (const [id, s] of Object.entries(states)) for (const path of [['state'], ['attributes', 'unit_of_measurement'], ...leaves(s.attributes, ['attributes'])]) {
   tried++;
-  try { if (/<img|onerror=alert\(1\)>/.test((await draw('en', {}, {[id]: swap(s, path)}, timeline)).replace(/&lt;img src=x onerror=alert\(1\)&gt;/g, ''))) leaks.push(`${id} ${path.join('.')}`); } catch (e) { leaks.push(`${id} ${path.join('.')} stops the card: ${e.message}`); }
+  try { if (/<img src=x|onerror=alert\(1\)>/.test((await draw('en', {}, {[id]: swap(s, path)}, timeline)).replace(/&lt;img src=x onerror=alert\(1\)&gt;/g, ''))) leaks.push(`${id} ${path.join('.')}`); } catch (e) { leaks.push(`${id} ${path.join('.')} stops the card: ${e.message}`); }
 }
 assert.ok(tried > 200, `${tried} values tried`);
 assert.deepEqual(leaks, [], 'Unescaped values in the card');
 
 // Every fixed text of the tables has a translation.
 const source = fs.readFileSync(file, 'utf8'), dictionary = source.slice(source.indexOf('const EN = {'), source.indexOf('let FR ='));
-for (const table of ['SECTIONS', 'TRAIN', 'HRV', 'STRESS', 'SLEEPQ', 'SPORT', 'LEVEL', 'WHY', 'FOCUS', 'USUAL', 'KIND', 'VIEWS', 'FORM', 'BATTERY', 'NIGHT', 'STAGE']) {
+for (const table of ['SECTIONS', 'TRAIN', 'HRV', 'STRESS', 'SLEEPQ', 'SPORT', 'OUT', 'LEVEL', 'WHY', 'FOCUS', 'USUAL', 'KIND', 'VIEWS', 'FORM', 'BATTERY', 'NIGHT', 'STAGE']) {
   const line = source.match(new RegExp(`const ${table} = (.*)`))[1];
   for (const [, text] of line.matchAll(/'((?:[A-ZÀ-Üa-zà-ü])[^']*(?:[a-zà-ü’]|\s)[^']*)'/g)) if (/[A-ZÀ-Ü\s]/.test(text)) assert.ok(dictionary.includes(`'${text}':`), `${table}: “${text}” has no translation`);
 }

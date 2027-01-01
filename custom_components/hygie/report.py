@@ -8,7 +8,7 @@ import json
 from typing import Any
 
 from .analysis import Day
-from .const import CATEGORIES, INSIGHTS, REPORT_ACTIVITY, REPORT_MIDDAY, REPORT_WEEKLY, TONE_COACH, TONE_NEUTRAL
+from .const import CATEGORIES, INSIGHTS, REPORT_ACTIVITY, REPORT_MIDDAY, REPORT_OUTING, REPORT_WEEKLY, TONE_COACH, TONE_NEUTRAL
 
 _TASK = {
     "fr": {
@@ -18,6 +18,7 @@ _TASK = {
         "activity": "Une séance vient de se terminer. Commente-la au regard des séances précédentes et de la récupération, puis conseille pour les prochaines 24 à 48 heures.",
         "weekly": "Rédige le bilan de la semaine : sport, récupération et tendances, puis deux ou trois conseils concrets pour la semaine suivante.",
         "manual": "Fais le point sur la forme actuelle et propose quoi faire dans les prochaines heures.",
+        "outing": "Analyse la sortie décrite dans « outing ».",
     },
     "en": {
         "morning": "Write the morning report: the night, recovery, then a suggested session for today.",
@@ -26,6 +27,7 @@ _TASK = {
         "activity": "A session has just ended. Comment on it given earlier sessions and recovery, then advise for the next 24 to 48 hours.",
         "weekly": "Write the weekly review: sport, recovery and trends, then two or three concrete tips for next week.",
         "manual": "Summarise current form and suggest what to do in the next few hours.",
+        "outing": "Analyse the outing described in the outing data.",
     },
 }
 _RULES = {
@@ -120,6 +122,29 @@ _WEATHER = {
         "If a good outdoor slot is left, suggest it for an outdoor sport (see where). Otherwise, with rain, strong wind, frost or great heat, suggest an indoor sport. "
         "The weather never gets in the way of an indoor session: do not set its time because of rain or wind. Mention it only if it changes your advice."
     ),
+}
+
+
+# Hygie does the sums; the AI only puts them into words.
+_OUTING = {
+    "fr": (
+        "Pour « outing » : dis ce que cette sortie a demandé, ce que montre la comparaison, puis quoi faire ensuite. "
+        "La comparaison est calculée : n'en fais aucune autre, et n'y ajoute aucun chiffre. "
+        "Si « with » annonce des sorties proches, une vitesse plus haute avec un pouls égal ou plus bas est un bon signe, jamais une preuve : le terrain, le vent et la chaleur comptent aussi. "
+        "Si les sorties sont de distance ou de dénivelé différents, ne parle ni de progrès ni de baisse : situe seulement la sortie, et pour une grande sortie, parle d'endurance et de récupération. "
+        "Une vitesse plus basse sur une sortie plus longue ou plus pentue est normale. Sans sortie comparable, dis-le en quelques mots."
+    ),
+    "en": (
+        "For the outing: say what it demanded, what the comparison shows, then what to do next. "
+        "The comparison is already worked out: make no other, and add no figure to it. "
+        "If 'with' announces similar outings, a higher speed at an equal or lower heart rate is a good sign, never a proof: ground, wind and heat matter too. "
+        "If the outings differ in distance or climb, speak neither of progress nor of decline: only put the outing in context, and for a big one, speak of endurance and recovery. "
+        "A lower speed on a longer or steeper outing is normal. Without a comparable outing, say so in a few words."
+    ),
+}
+_OUTING_FIELD = {
+    "fr": "Écris cette analyse dans le champ « outing », en 70 mots au plus, et ne la répète pas dans le rapport.",
+    "en": "Write this analysis in the outing field, in at most 70 words, and do not repeat it in the report.",
 }
 
 
@@ -229,13 +254,16 @@ _INSIGHT = {
 }
 
 
-def build_structure(data: Mapping[str, Any]) -> dict[str, Any]:
-    """Ask for the report and one sentence per topic that has data, in one call."""
+def build_structure(data: Mapping[str, Any], insights: bool = True) -> dict[str, Any]:
+    """Ask for the report, the outing and one sentence per topic that has data, in one call."""
     text = {"selector": {"text": {"multiline": True}}}
-    return {"report": {**text, "description": "The full report", "required": True}} | {
+    fields = {"report": {**text, "description": "The full report", "required": True}}
+    if "outing" in data:
+        fields["outing"] = {**text, "description": "The analysis of the outing", "required": False}
+    return fields | {
         topic: {**text, "description": f"One sentence about {topic}", "required": False}
         for topic in INSIGHTS
-        if topic in data
+        if insights and topic in data
     }
 
 
@@ -251,16 +279,26 @@ def parse_answer(answer: Any) -> tuple[str, dict[str, str]]:
     return str(answer.get("report") or "").strip(), insights
 
 
+def parse_outing(answer: Any) -> str:
+    """The analysis of the outing, if the model wrote it."""
+    text = answer.get("outing") if isinstance(answer, Mapping) else None
+    return text.strip()[:900] if isinstance(text, str) else ""
+
+
 def build_instructions(
     kind: str, data: Mapping[str, Any], language: str, insights: bool = False, tone: str = TONE_NEUTRAL
 ) -> str:
     """Write the full prompt."""
     lang = "fr" if language.startswith("fr") else "en"
-    words = 180 if kind == REPORT_WEEKLY else 90 if kind in (REPORT_ACTIVITY, REPORT_MIDDAY) else 120
+    words = 180 if kind == REPORT_WEEKLY else 90 if kind in (REPORT_ACTIVITY, REPORT_MIDDAY) else 70 if kind == REPORT_OUTING else 120
     style = [_TONE[lang].get(tone, _TONE[lang][TONE_NEUTRAL])]
     if goal := _GOAL[lang].get(data.get("goal")):
         style.append(goal)
     style += [text[lang] for key, text in (("favourite_sports", _SPORTS), ("weather", _WEATHER)) if data.get(key)]
+    if "outing" in data:
+        style.append(_OUTING[lang])
+        if kind != REPORT_OUTING:
+            style.append(_OUTING_FIELD[lang])
     return (
         f"{_TASK[lang][kind]}\n{_RULES[lang].format(words=words)}\n{' '.join(style)}\n"
         f"{_INSIGHT[lang] if insights else ''}\n\n"

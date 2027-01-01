@@ -14,7 +14,7 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 
 **[Install](#installation)** · **[The card](#the-card)** · **[AI analysis](#ai-analysis-optional)** · **[Privacy](#privacy)** · **[Questions](#frequently-asked-questions)**
 
-> Version **1.3.1**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
+> Version **1.4.0**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
 
 ## What you see
 
@@ -30,6 +30,7 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 | **Sleep** | Score, duration, stages as totals or as a timeline, stress through the night, restlessness, peak HRV, naps, skin temperature, regularity of your hours and, if you want it, the link with bedroom temperature and humidity |
 | **Stress** | Breakdown of the day and 4-week trend |
 | **Training** | Status, HRV, VO₂ max, heat and altitude acclimation, load and load focus |
+| **Latest outing** | If you turn it on: map of the route, climb, speed, heart rate zones, comparison with similar outings and an AI analysis |
 | **Recent workouts** | Duration, distance and average heart rate |
 
 A block with no data disappears: the card adapts to your devices.
@@ -96,7 +97,7 @@ title: Health
 |---|---|---|
 | `title` | Card title | `Health` |
 | `view` | Ready-made choice: `full`, `essential`, `sport`, `health`, `compact`, or `custom` to pick the blocks | Every block |
-| `sections` | With `custom` or without `view`, blocks to show, in order: `forme` (today's form), `journee` (my day), `rapport` (report), `normale` (my normal), `sommeil` (sleep), `coeur` (heart), `stress`, `corps` (body), `activite` (activity), `entrainement` (training), `seances` (workouts) | All |
+| `sections` | With `custom` or without `view`, blocks to show, in order: `forme` (today's form), `journee` (my day), `rapport` (report), `normale` (my normal), `sommeil` (sleep), `coeur` (heart), `stress`, `corps` (body), `activite` (activity), `entrainement` (training), `sortie` (latest outing), `seances` (workouts) | All |
 | `hide` | Readings to hide: `weight`, `composition`, `blood_pressure`, `vascular_age`, `fitness_age`, `heart_rate`, `hrv`, `oxygen`, `respiration`, `skin_temperature`, `calories`, `sedentary` | None |
 | `profile` | Person to show: their "Today's form" sensor | The first one found |
 | `show_graphs` | Shows the timeline and the charts | `true` |
@@ -133,6 +134,23 @@ It starts from training readiness or, failing that, from Body Battery or the sle
 
 Hygie works out your usual range over the last four weeks (average plus or minus 1.5 standard deviations) and places the latest reading in it. It needs 14 days of data. About one day in seven falls outside the range by pure chance: it is a personal reference, not a health alert.
 
+## The latest outing (optional)
+
+In **Hygie > Configure > Latest outing**, two options, both off by default: the **block**, and the **AI analysis**.
+
+![The latest outing](docs/images/en/sortie.png)
+
+| Case | What Hygie shows |
+|---|---|
+| **Similar outings exist**: same sport, distance within 15% and climb within 20% (or 40 m) | Speed, heart rate and climb per hour, compared with the average of the latest 5 at most |
+| **None is similar**, but there are at least 3 outings of the same sport within a year | The size of the outing, heart rate and climb per hour. Never the speed: riding slower on a bigger outing is normal |
+| **Too few outings** | The figures only |
+
+- **Comparisons improve with time:** Garmin only gives your last ten activities. Hygie then keeps the figures of each GPS outing for up to 400 days, without its name or place.
+- **The map** comes from the very latest activity only. It therefore appears with your next GPS outing, then stays even after an indoor session.
+- **A difference proves nothing:** ground, wind and heat matter too.
+- If you picked your blocks by hand, add **Latest outing** to the list.
+
 ## The bedroom (optional)
 
 In **Hygie > Configure**, choose a temperature sensor, a humidity sensor, or both. Hygie then compares your coolest nights with your warmest, and your driest with your most humid: sleep duration, Body Battery gained and skin temperature. Garmin only gives skin temperature for the last night, so that comparison builds up night after night. It is never sent to the AI.
@@ -144,10 +162,22 @@ In **Hygie > Configure**, choose a temperature sensor, a humidity sensor, or bot
 
 ## AI analysis (optional)
 
-**It is off by default.** You need an integration that provides an `ai_task` entity: Google, OpenAI, Anthropic, or Ollama to stay local.
+**It is off by default.** You need an integration that provides an `ai_task` entity: Google Gemini, OpenAI, Anthropic, or Ollama to stay local.
 
-1. **Hygie > Configure**: choose the model, the data to send and the reports you want.
-2. Turn on the **AI analysis** switch.
+### Setting up the AI
+
+Example with Google Gemini, which offers a free key:
+
+1. Create a key in [Google AI Studio](https://aistudio.google.com/app/apikey). Keep it to yourself.
+2. In Home Assistant: **Settings > Devices & services > Add integration > Google Gemini**, then paste the key.
+3. Check that the integration contains an **AI Task** line. If not, add one from its menu. Ollama always needs this.
+4. **Hygie > Configure > Artificial intelligence**: choose this model and the data to send.
+5. Turn on Hygie's **AI analysis** switch, then press **Write a report** to try it.
+
+- **Changing the AI:** choose another model in the same place, whenever you like. Your data and settings stay.
+- **More or less powerful model:** it changes the quality of the text, not the figures, which Hygie works out.
+- **Gemini subscription:** it does not apply to an API key, which Google manages and bills separately.
+- **Google's free key:** requests are limited, and Google may use the texts to improve its products.
 
 Each report comes with one sentence in each block of the card, all in a single AI call. It is written in French or English, like the card.
 
@@ -203,6 +233,7 @@ The links to Garmin Connect need no special permission on the phone. They do nee
 - Nothing is sent to an AI while the switch is off.
 - You choose which categories are sent. **Weight, blood pressure and bedroom air are unticked by default.**
 - Your name, the names of your workouts, places and GPS tracks are never sent.
+- The route of the latest outing is only saved if you turn this block on. It often shows where you live, and the other users of your Home Assistant can see it. The map background is requested from OpenStreetMap, which therefore receives the area shown.
 - If you choose a weather entity, the AI receives the forecast and the time of nightfall to the nearest half hour, without the name of the place.
 - With an online service, the ticked data leaves your home and is subject to that provider's terms.
 - Other users of your Home Assistant can see these sensors, even if the card is hidden from them.
