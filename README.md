@@ -116,7 +116,7 @@ title: Santé
 
 **Pour une carte large sur ordinateur**, réglez la section du tableau de bord sur plusieurs colonnes. La carte passe à deux colonnes à partir de 900 pixels, puis à trois à partir de 1 400.
 
-Elle reprend les couleurs du thème [Hestia Weather](https://github.com/Niakman13/niak-weather-integration) s'il est installé. Elle s'affiche en français ou en anglais, selon la langue choisie dans Home Assistant, avec l'heure et les unités qui y sont réglées.
+La carte s'affiche en français ou en anglais, selon la langue choisie dans Home Assistant, avec l'heure et les unités qui y sont réglées.
 
 ## La forme du jour
 

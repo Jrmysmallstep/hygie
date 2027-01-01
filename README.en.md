@@ -116,7 +116,7 @@ title: Health
 
 **For a wide card on a computer**, make the dashboard section span several columns. The card switches to two columns from 900 pixels, then three from 1,400.
 
-The card is shown in French or English, following the language set in Home Assistant; every other language gets English. It also follows your 12 or 24-hour clock, and miles or kilometres. It uses the colours of the [Hestia Weather](https://github.com/Niakman13/niak-weather-integration) theme if it is installed.
+The card is shown in French or English, following the language set in Home Assistant; every other language gets English. It also follows your 12 or 24-hour clock, and miles or kilometres.
 
 ## Today's form
 
