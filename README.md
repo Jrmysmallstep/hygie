@@ -285,6 +285,6 @@ Hygie est gratuit. Si la carte vous est utile, vous pouvez [m'offrir un café](h
 
 ## Licence
 
-Copyright © 2026-2027 Jrmysmallstep. À partir de la version 1.4.0, Hygie est distribuée sous licence [GNU GPL 3.0](LICENSE) ou ultérieure, sans aucune garantie. Vous pouvez l'utiliser, la modifier et la partager. Si vous distribuez une version modifiée, gardez la mention de l'auteur, signalez vos changements et publiez votre code sous la même licence. Les versions jusqu'à la 1.3.1 restent sous licence MIT.
+Copyright © 2026-2027 Jrmysmallstep. Hygie est distribuée sous licence [GNU GPL 3.0](LICENSE) ou ultérieure.
 
-**Nom et logo :** la licence porte sur le code. Merci de donner un autre nom et un autre logo à une version modifiée, et de ne pas la présenter comme Hygie.
+Merci de donner un autre nom et un autre logo à une version modifiée.
