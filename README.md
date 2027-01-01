@@ -14,7 +14,7 @@ Hygie réunit les mesures de votre montre et de votre balance dans une seule car
 
 **[Installer](#installation)** · **[La carte](#la-carte)** · **[L'analyse IA](#lanalyse-ia-facultative)** · **[Vie privée](#vie-privée)** · **[Questions](#questions-fréquentes)**
 
-> Version **1.2.4**. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
+> Version **1.3.0**. Projet communautaire, sans lien avec Garmin, Withings, Google ou Home Assistant. Les images montrent des données d'exemple.
 
 ## Ce que vous voyez
 
@@ -168,6 +168,21 @@ Activez ceux que vous voulez dans **Hygie > Configurer > Rapports** :
 - **Midi et soir :** ils utilisent toujours des données de moins d'une heure. Sinon, ils attendent une synchronisation, une heure à midi et deux heures le soir, puis ils sont abandonnés.
 - **Lever tardif :** pas de rapport de midi tant que vous dormez, ni moins de trois heures après celui du matin.
 
+### Le ton et les conseils (facultatif)
+
+Dans **Hygie > Configurer > Ton et conseils** :
+
+| Réglage | Effet |
+|---|---|
+| **Ton du rapport** | **Neutre** (par défaut) : des constats mesurés. **Coach** : un avis franc et des conseils précis, avec leur raison |
+| **Mon objectif** | Rester actif, progresser ou reprendre en douceur |
+| **Mes sports** | La liste où l'IA choisit ses suggestions : 42 sports, et ceux que vous tapez vous-même |
+| **Météo** | Une entité météo de Home Assistant, pour proposer un meilleur créneau ou un sport d'intérieur |
+
+- **Vos sports sont repérés tout seuls** dans vos dix dernières séances Garmin. Un sport que vous retirez reste retiré ; un sport que vous commencez s'ajoute.
+- **Pas de faux records :** « votre plus longue nuit depuis 12 jours » est calculé par Hygie, pas par l'IA. L'intensité de chaque séance aussi.
+- **L'effort conseillé reste la limite**, quels que soient le ton et l'objectif. C'est une consigne donnée à l'IA, qui peut se tromper : fiez-vous d'abord à vos sensations.
+
 ### Sur votre téléphone (facultatif)
 
 Dans **Hygie > Configurer > Téléphone**, choisissez l'appareil et cochez les rapports à recevoir. Sans téléphone choisi, tout reste sur la carte.
@@ -188,6 +203,7 @@ Les liens vers Garmin Connect ne demandent aucune autorisation particulière sur
 - Rien n'est envoyé à une IA tant que l'interrupteur est éteint.
 - Vous choisissez les catégories transmises. **Le poids, la tension et l'air de la chambre sont décochés par défaut.**
 - Votre nom, le nom de vos séances, les lieux et les tracés GPS ne sont jamais envoyés.
+- Si vous choisissez une entité météo, l'IA reçoit les prévisions et l'heure de la nuit à la demi-heure près, sans le nom du lieu.
 - Avec un service en ligne, les données cochées quittent votre domicile et suivent les conditions de ce fournisseur.
 - Les autres utilisateurs de votre Home Assistant peuvent voir ces capteurs, même si la carte leur est masquée.
 

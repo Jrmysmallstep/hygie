@@ -28,10 +28,23 @@ class Session:
     average_hr: float | None = None
     load: float | None = None
     aerobic_effect: float | None = None
+    anaerobic_effect: float | None = None
 
     @property
     def hard(self) -> bool:
         return (self.load or 0) >= HARD_LOAD or (self.aerobic_effect or 0) >= HARD_AEROBIC_EFFECT
+
+    @property
+    def intensity(self) -> str | None:
+        """How demanding it was, so that nobody has to guess. Garmin rates effects from 0 to 5."""
+        effect, load = max(self.aerobic_effect or 0, self.anaerobic_effect or 0), self.load or 0
+        if not effect and not load:
+            return None
+        if self.hard or effect >= HARD_AEROBIC_EFFECT:
+            return "very demanding"
+        if effect:
+            return "demanding" if effect >= 3 else "moderate" if effect >= 2 else "easy"
+        return "demanding" if load >= 120 else "moderate" if load >= 50 else "easy"
 
     @property
     def real(self) -> bool:
@@ -86,6 +99,7 @@ def parse_sessions(raw: Any, tz: Any) -> list[Session]:
                 average_hr=_number(item.get("averageHR")),
                 load=_number(item.get("activityTrainingLoad")),
                 aerobic_effect=_number(item.get("aerobicTrainingEffect")),
+                anaerobic_effect=_number(item.get("anaerobicTrainingEffect")),
             )
         )
     return sorted(sessions, key=lambda s: s.start, reverse=True)
@@ -163,6 +177,18 @@ def analyse(
 
     day.level = LEVELS[level]
     return day
+
+
+# What a reason reveals, by category of data.
+_REASONS = {
+    "recovery": ("readiness", "battery", "recovery_time", "hrv"), "sleep": ("sleep",),
+    "training": ("session", "break", "overload"),
+}
+
+
+def allowed_reasons(reasons: list[str], allowed: set[str]) -> list[str]:
+    """Only the reasons that come from data the person agreed to send."""
+    return [r for r in reasons if any(c in allowed and any(w in r for w in words) for c, words in _REASONS.items())]
 
 
 def _easing_back(sessions: list[Session], now: datetime) -> bool:

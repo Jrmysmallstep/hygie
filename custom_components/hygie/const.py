@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "hygie"
-VERSION = "1.2.4"
+VERSION = "1.3.0"
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONF_GARMIN_DEVICE = "garmin_device"
@@ -13,6 +13,11 @@ CONF_BEDROOM_SENSOR = "bedroom_sensor"
 CONF_BEDROOM_HUMIDITY = "bedroom_humidity"
 CONF_CATEGORIES = "categories"
 CONF_INSIGHTS = "insights"
+CONF_TONE = "tone"
+CONF_GOAL = "goal"
+CONF_SPORTS = "sports"
+CONF_SPORTS_KNOWN = "sports_known"  # already seen when the list was saved, so a removed sport stays removed
+CONF_WEATHER = "weather"
 CONF_REPORTS = "reports"
 CONF_MORNING_TIME = "morning_time"
 CONF_MORNING_MODE = "morning_mode"
@@ -34,6 +39,12 @@ REPORT_MANUAL = "manual"
 REPORTS = [REPORT_MORNING, REPORT_MIDDAY, REPORT_EVENING, REPORT_ACTIVITY, REPORT_WEEKLY]
 DEFAULT_REPORTS = [REPORT_MORNING, REPORT_ACTIVITY, REPORT_WEEKLY]
 NOTIFIED = [*REPORTS, REPORT_MANUAL]
+
+TONE_NEUTRAL = "neutral"
+TONE_COACH = "coach"
+TONES = [TONE_NEUTRAL, TONE_COACH]
+GOAL_NONE = "none"
+GOALS = [GOAL_NONE, "stay_active", "improve", "ease_back"]
 
 MODE_FIXED = "fixed"
 MODE_WAKE = "wake"

@@ -14,14 +14,15 @@ from homeassistant.helpers import selector
 
 from .const import (
     CATEGORIES, CONF_AI_TASK_ENTITY, CONF_BEDROOM_HUMIDITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_EVENING_TIME,
-    CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MIDDAY_TIME, CONF_MORNING_MODE, CONF_MORNING_TIME, CONF_NOTIFY_ENTITY,
-    CONF_NOTIFY_REPORTS, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_SYNC_NUDGE, CONF_WAKE_DELAY,
-    CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES, DEFAULT_EVENING_TIME, DEFAULT_MIDDAY_TIME, DEFAULT_MORNING_TIME,
-    DEFAULT_REMINDER_TIME, DEFAULT_REPORTS, DEFAULT_WAKE_DELAY, DOMAIN, EVENING_RANGE, MIDDAY_RANGE, MODE_FIXED,
-    MORNING_MODES, NOTIFIED, REPORTS,
+    CONF_GARMIN_DEVICE, CONF_GOAL, CONF_INSIGHTS, CONF_MIDDAY_TIME, CONF_MORNING_MODE, CONF_MORNING_TIME, CONF_NOTIFY_ENTITY,
+    CONF_NOTIFY_REPORTS, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_SPORTS,
+    CONF_SPORTS_KNOWN, CONF_SYNC_NUDGE, CONF_TONE, CONF_WAKE_DELAY, CONF_WEATHER, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES, DEFAULT_EVENING_TIME, DEFAULT_MIDDAY_TIME, DEFAULT_MORNING_TIME,
+    DEFAULT_REMINDER_TIME, DEFAULT_REPORTS, DEFAULT_WAKE_DELAY, DOMAIN, EVENING_RANGE, GOAL_NONE, GOALS,
+    MIDDAY_RANGE, MODE_FIXED, MORNING_MODES, NOTIFIED, REPORTS, TONE_NEUTRAL, TONES,
 )
 from .coordinator import HygieConfigEntry
 from .sources import GARMIN, WITHINGS
+from .sports import SPORTS, clean
 
 
 def _device(integration: str) -> selector.DeviceSelector:
@@ -44,6 +45,12 @@ def _choices(options: list[str], key: str) -> selector.SelectSelector:
     )
 
 
+def _one(options: list[str], key: str) -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(options=options, translation_key=key, mode=selector.SelectSelectorMode.LIST)
+    )
+
+
 def _entity(domain: str, device_class: str | None = None) -> selector.EntitySelector:
     config = selector.EntitySelectorConfig(domain=domain)
     if device_class:
@@ -58,13 +65,20 @@ SECTIONS = {
         vol.Required(CONF_CATEGORIES, default=DEFAULT_CATEGORIES): _choices(list(CATEGORIES), "categories"),
         vol.Required(CONF_INSIGHTS, default=True): selector.BooleanSelector(),
     },
-    "schedule": {
-        vol.Required(CONF_REPORTS, default=DEFAULT_REPORTS): _choices(REPORTS, "reports"),
-        vol.Required(CONF_MORNING_MODE, default=MODE_FIXED): selector.SelectSelector(
+    "coach": {
+        vol.Required(CONF_TONE, default=TONE_NEUTRAL): _one(TONES, "tone"),
+        vol.Required(CONF_GOAL, default=GOAL_NONE): _one(GOALS, "goal"),
+        vol.Optional(CONF_SPORTS, default=[]): selector.SelectSelector(
             selector.SelectSelectorConfig(
-                options=MORNING_MODES, translation_key="morning_mode", mode=selector.SelectSelectorMode.LIST
+                options=list(SPORTS), multiple=True, custom_value=True, translation_key="sports",
+                mode=selector.SelectSelectorMode.DROPDOWN,
             )
         ),
+        vol.Optional(CONF_WEATHER): _entity("weather"),
+    },
+    "schedule": {
+        vol.Required(CONF_REPORTS, default=DEFAULT_REPORTS): _choices(REPORTS, "reports"),
+        vol.Required(CONF_MORNING_MODE, default=MODE_FIXED): _one(MORNING_MODES, "morning_mode"),
         vol.Required(CONF_MORNING_TIME, default=DEFAULT_MORNING_TIME): selector.TimeSelector(),
         vol.Required(CONF_WAKE_DELAY, default=DEFAULT_WAKE_DELAY): selector.NumberSelector(
             selector.NumberSelectorConfig(
@@ -142,8 +156,14 @@ class HygieOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the options."""
         errors, options = {}, dict(self.config_entry.options)
+        # The sports seen in the sessions are ticked, except those removed earlier.
+        seen = list(coordinator.sports) if (coordinator := getattr(self.config_entry, "runtime_data", None)) else []
+        known, chosen = options.get(CONF_SPORTS_KNOWN, []), options.get(CONF_SPORTS, [])
+        options[CONF_SPORTS] = chosen + [sport for sport in seen if sport not in chosen and sport not in known]
         if user_input is not None:
             options = {key: value for fields in user_input.values() for key, value in fields.items()}
+            options[CONF_SPORTS] = clean(options.get(CONF_SPORTS, []))
+            options[CONF_SPORTS_KNOWN] = list(dict.fromkeys([*known, *seen]))
             if not MIDDAY_RANGE[0] <= options[CONF_MIDDAY_TIME] <= MIDDAY_RANGE[1]:
                 errors["base"] = "midday_range"
             elif not EVENING_RANGE[0] <= options[CONF_EVENING_TIME] <= EVENING_RANGE[1]:

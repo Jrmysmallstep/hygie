@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from typing import Any
 
 from .analysis import Day
-from .const import CATEGORIES, INSIGHTS, REPORT_ACTIVITY, REPORT_MIDDAY, REPORT_WEEKLY
+from .const import CATEGORIES, INSIGHTS, REPORT_ACTIVITY, REPORT_MIDDAY, REPORT_WEEKLY, TONE_COACH, TONE_NEUTRAL
 
 _TASK = {
     "fr": {
@@ -37,7 +37,7 @@ _RULES = {
         "Une comparaison entre l'air de la chambre et le sommeil n'est pas une preuve : reste prudent, et n'en tire rien si « alike » est vrai. "
         "Écris les durées en heures et minutes, et garde le terme « Body Battery ». Une sieste (nap_time) compte dans le repos du jour. "
         "Tiens compte de l'heure : après 20 h, conseille pour la soirée et le lendemain, jamais une séance le soir même. "
-        "Reste factuel et mesuré : pas de superlatif, et pas de conclusion générale sur la santé à partir d'une seule mesure. Ne pose aucun diagnostic. Face à une mesure inhabituelle, ne l'interprète pas, n'alarme pas et ne rassure pas non plus. "
+        "Ne tire pas de conclusion générale sur la santé à partir d'une seule mesure. Ne pose aucun diagnostic. Face à une mesure inhabituelle, ne l'interprète pas, n'alarme pas et ne rassure pas non plus. "
         "Ta suggestion ne doit pas être plus intense que « suggested_effort »."
     ),
     "en": (
@@ -48,8 +48,69 @@ _RULES = {
         "A link between bedroom air and sleep proves nothing: stay cautious, and conclude nothing from it when alike is true. "
         "Write durations in hours and minutes, and keep the term Body Battery. A nap (nap_time) counts towards the day's rest. "
         "Mind the time: after 8 pm, advise for the evening and the next day, never a session that same evening. "
-        "Stay factual and measured: no superlatives, and no general conclusion about health from a single reading. Give no diagnosis. If a reading is unusual, do not interpret it, and neither alarm nor reassure. "
+        "Draw no general conclusion about health from a single reading. Give no diagnosis. If a reading is unusual, do not interpret it, and neither alarm nor reassure. "
         "Your suggestion must not be more intense than suggested_effort."
+    ),
+}
+
+_TONE = {
+    "fr": {
+        TONE_NEUTRAL: "Reste factuel et mesuré : pas de superlatif.",
+        TONE_COACH: (
+            "Adopte le ton d'un coach qui connaît bien la personne : direct, chaleureux, vivant. "
+            "Ouvre sur ton avis, clair et tranché, jamais sur une salutation ni sur une liste de mesures. "
+            "Chaque conseil est précis : quoi faire, combien de temps, à quel moment, et pourquoi, d'après « why_this_effort ». "
+            "Félicite quand c'est mérité, et dis franchement quand il vaut mieux lever le pied. "
+            "« records_in_days » contient les seuls records vrais, avec leur nombre de jours : n'en annonce aucun autre, et garde les superlatifs pour eux ou pour une récupération vraiment haute. "
+            "Un point d'exclamation au plus. Commence autrement que « previous_opening ». "
+            "Ce ton s'arrête devant une mesure inhabituelle : là, reste sobre."
+        ),
+    },
+    "en": {
+        TONE_NEUTRAL: "Stay factual and measured: no superlatives.",
+        TONE_COACH: (
+            "Take the tone of a coach who knows the person well: direct, warm, lively. "
+            "Open with your opinion, clear and decided, never with a greeting or a list of readings. "
+            "Every tip is specific: what to do, for how long, when, and why, from why_this_effort. "
+            "Praise when it is deserved, and say frankly when it is better to ease off. "
+            "records_in_days holds the only true records, with their number of days: announce no other, and keep superlatives for them or for a truly high recovery. "
+            "One exclamation mark at most. Start differently from previous_opening. "
+            "This tone stops at an unusual reading: there, stay sober."
+        ),
+    },
+}
+_GOAL = {
+    "fr": {
+        "stay_active": "Son objectif est de rester actif : privilégie la régularité et le plaisir, sans chercher la performance.",
+        "improve": "Son objectif est de progresser : aide à doser et à varier les intensités sur la semaine, sans dépasser l'effort conseillé.",
+        "ease_back": "Son objectif est de reprendre en douceur : des séances courtes et faciles, et une progression lente.",
+    },
+    "en": {
+        "stay_active": "Their goal is to stay active: favour regularity and enjoyment, not performance.",
+        "improve": "Their goal is to improve: help balance and vary intensity over the week, without exceeding the suggested effort.",
+        "ease_back": "Their goal is to ease back into sport: short, easy sessions and slow progress.",
+    },
+}
+_SPORTS = {
+    "fr": (
+        "Si tu proposes une séance, choisis le sport dans « favourite_sports », selon l'effort conseillé et les dernières séances, et nomme-le en français courant. "
+        "De temps en temps, propose un de ces sports qui n'a pas été pratiqué depuis longtemps. "
+        "Ne propose un sport de neige ou de mer que si la saison s'y prête, sans supposer que la neige ou la mer est à portée."
+    ),
+    "en": (
+        "If you suggest a session, pick the sport from favourite_sports, given the suggested effort and recent sessions, and name it in plain English. "
+        "Now and then, suggest one of these sports that has not been done for a long time. "
+        "Suggest a snow or sea sport only in season, without assuming that snow or the sea is within reach."
+    ),
+}
+_WEATHER = {
+    "fr": (
+        "Tiens compte de « weather » et de la tombée de la nuit pour choisir le sport et le moment : avec de la pluie, du vent fort, du gel ou une forte chaleur, "
+        "vise un meilleur créneau ou un sport d'intérieur. N'en parle que si cela change ton conseil."
+    ),
+    "en": (
+        "Use weather and nightfall to choose the sport and the time: with rain, strong wind, frost or great heat, "
+        "aim for a better slot or an indoor sport. Mention it only if it changes your advice."
     ),
 }
 
@@ -99,11 +160,53 @@ def build_data(
                 "distance_km": s.distance_km,
                 "average_hr": s.average_hr,
                 "training_load": round(s.load) if s.load else None,
+                "intensity": s.intensity,
                 "aerobic_effect_out_of_5": round(s.aerobic_effect, 1) if s.aerobic_effect else None,
             }
             for s in day.sessions[:5]
         ]
     return data
+
+
+def forecast(
+    items: Any, attributes: Mapping[str, Any], now: datetime, *, hourly: bool, days: int
+) -> dict[str, Any] | None:
+    """Keep the hours one may go out, or a line per day. Only known fields go in."""
+    units = {
+        "temperature": attributes.get("temperature_unit"), "templow": attributes.get("temperature_unit"),
+        "precipitation": attributes.get("precipitation_unit"), "precipitation_probability": "%",
+        "wind_speed": attributes.get("wind_speed_unit"),
+    }
+    names = {"templow": "lowest_temperature", "precipitation_probability": "chance_of_rain", "wind_speed": "wind"}
+    # In the evening, the next session is tomorrow's.
+    day = now.date() + timedelta(days=now.hour >= 18)
+    kept = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, Mapping):
+            continue
+        try:
+            at = datetime.fromisoformat(str(item.get("datetime")))
+        except ValueError:
+            continue
+        at = at.astimezone(now.tzinfo) if at.tzinfo else at.replace(tzinfo=now.tzinfo)
+        if hourly:
+            if at.date() != day or not 6 <= at.hour <= 21 or at < now - timedelta(hours=1) or at.hour % 2:
+                continue
+            line = {"at": at.strftime("%H:%M")}
+        elif not 0 <= (at.date() - now.date()).days < days:
+            continue
+        else:
+            line = {"day": at.strftime("%A")}
+        if isinstance(condition := item.get("condition"), str):
+            line["sky"] = condition[:20]
+        for key, unit in units.items():
+            value = item.get(key)
+            if isinstance(value, int | float) and not isinstance(value, bool):
+                line[names.get(key, key)] = f"{value:g} {unit or ''}".strip()
+        kept.append(line)
+    if not kept:
+        return None
+    return {("today" if day == now.date() else "tomorrow") if hourly else "days": kept}
 
 
 _INSIGHT = {
@@ -141,13 +244,17 @@ def parse_answer(answer: Any) -> tuple[str, dict[str, str]]:
 
 
 def build_instructions(
-    kind: str, data: Mapping[str, Any], language: str, insights: bool = False
+    kind: str, data: Mapping[str, Any], language: str, insights: bool = False, tone: str = TONE_NEUTRAL
 ) -> str:
     """Write the full prompt."""
     lang = "fr" if language.startswith("fr") else "en"
     words = 180 if kind == REPORT_WEEKLY else 90 if kind in (REPORT_ACTIVITY, REPORT_MIDDAY) else 120
+    style = [_TONE[lang].get(tone, _TONE[lang][TONE_NEUTRAL])]
+    if goal := _GOAL[lang].get(data.get("goal")):
+        style.append(goal)
+    style += [text[lang] for key, text in (("favourite_sports", _SPORTS), ("weather", _WEATHER)) if data.get(key)]
     return (
-        f"{_TASK[lang][kind]}\n{_RULES[lang].format(words=words)}\n"
+        f"{_TASK[lang][kind]}\n{_RULES[lang].format(words=words)}\n{' '.join(style)}\n"
         f"{_INSIGHT[lang] if insights else ''}\n\n"
         f"{json.dumps(data, ensure_ascii=False, indent=1)}"
     )

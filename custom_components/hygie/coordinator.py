@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -17,22 +18,23 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util, slugify
 
-from .analysis import Day, Session, analyse, parse_sessions, training_load
+from .analysis import Day, Session, allowed_reasons, analyse, parse_sessions, training_load
 from .const import (
-    CONF_AI_TASK_ENTITY, CONF_BEDROOM_HUMIDITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_EVENING_TIME,
-    CONF_GARMIN_DEVICE, CONF_INSIGHTS, CONF_MIDDAY_TIME, CONF_MORNING_MODE, CONF_MORNING_TIME, CONF_NOTIFY_ENTITY,
-    CONF_NOTIFY_REPORTS, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_SYNC_NUDGE, CONF_WAKE_DELAY,
-    CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES, DEFAULT_EVENING_TIME, DEFAULT_MIDDAY_TIME, DEFAULT_MORNING_TIME,
-    DEFAULT_REMINDER_TIME, DEFAULT_REPORTS, DEFAULT_WAKE_DELAY, DOMAIN, MODE_WAKE, NOTIFIED, REPORT_ACTIVITY,
-    REPORT_EVENING, REPORT_MANUAL, REPORT_MIDDAY, REPORT_MORNING, REPORT_WEEKLY,
+    CATEGORIES, CONF_AI_TASK_ENTITY, CONF_BEDROOM_HUMIDITY, CONF_BEDROOM_SENSOR, CONF_CATEGORIES, CONF_EVENING_TIME,
+    CONF_GARMIN_DEVICE, CONF_GOAL, CONF_INSIGHTS, CONF_MIDDAY_TIME, CONF_MORNING_MODE, CONF_MORNING_TIME, CONF_NOTIFY_ENTITY,
+    CONF_NOTIFY_REPORTS, CONF_REMINDER_ENTITY, CONF_REMINDER_TIME, CONF_REPORTS, CONF_SPORTS,
+    CONF_SPORTS_KNOWN, CONF_SYNC_NUDGE, CONF_TONE, CONF_WAKE_DELAY, CONF_WEATHER, CONF_WITHINGS_DEVICE, DEFAULT_CATEGORIES, DEFAULT_EVENING_TIME, DEFAULT_MIDDAY_TIME, DEFAULT_MORNING_TIME,
+    DEFAULT_REMINDER_TIME, DEFAULT_REPORTS, DEFAULT_WAKE_DELAY, DOMAIN, GOAL_NONE, MODE_WAKE, NOTIFIED, REPORT_ACTIVITY,
+    REPORT_EVENING, REPORT_MANUAL, REPORT_MIDDAY, REPORT_MORNING, REPORT_WEEKLY, TONE_COACH, TONE_NEUTRAL,
 )
 from .history import (
     BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, add_battery, announced_night, bedroom, compared_with_usual, find_night,
     has_event, merge_day, missing_days, night_averages, night_minutes, parse_day, parse_stages, public_history,
-    recent_events, regularity, set_night, trends, with_sessions,
+    recent_events, records, regularity, set_night, trends, with_sessions,
 )
-from .report import build_data, build_instructions, build_structure, parse_answer
+from .report import build_data, build_instructions, build_structure, forecast, parse_answer
 from .sources import GARMIN, WITHINGS, find_sources
+from .sports import favourites, seen_sports
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -56,6 +58,8 @@ _REMINDERS = {
 _GARMIN_APP = {
     "android": {"clickAction": "app://com.garmin.android.apps.connectmobile"}, "ios": {"url": "gcm-ciq://"},
 }
+WEATHER_HOURLY = 2  # WeatherEntityFeature.FORECAST_HOURLY
+WEATHER_TIMEOUT = 15
 AI_TIMEOUT = 90  # seconds; an AI service can leave a request unanswered for ever
 MORNING_WINDOW = timedelta(hours=8)  # no morning report later than this
 MORNING_PATIENCE = timedelta(hours=6)  # then write without the night (watch not worn)
@@ -186,6 +190,7 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         day = analyse(self._values, self._sessions(sources), dt_util.now())
         data = HygieData(sources, day, await self._async_weight_trend(sources.get("weight")), self._load(sources))
         self._remember_today()
+        self._remember_sports(day)
         self._read_battery(sources)
         self._read_night(sources)
         await self._async_read_bedroom()
@@ -194,6 +199,17 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
         self._remind(sources)
         self._schedule_reports(data)
         return data
+
+    def _remember_sports(self, day: Day) -> None:
+        known = self.memory.get("sports", {})
+        if (seen := seen_sports(known, day.sessions, dt_util.get_default_time_zone())) != known:
+            self.memory["sports"] = seen
+            self._save()
+
+    @property
+    def sports(self) -> dict[str, str]:
+        """Every sport practised so far, with its latest day."""
+        return self.memory.get("sports", {})
 
     @callback
     def _watch(self, entity_ids: frozenset[str]) -> None:
@@ -766,11 +782,28 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             # The number of restless moments means little: use Garmin's rating.
             extras["night_calm_rated_by_garmin"] = score.attributes.get("restlessness_qualifier")
         payload |= {key: value for key, value in extras.items() if value}
+        tone, goal = options.get(CONF_TONE, TONE_NEUTRAL), options.get(CONF_GOAL, GOAL_NONE)
+        advice: dict[str, Any] = {
+            "why_this_effort": allowed_reasons(day.reasons, allowed),
+            "goal": goal != GOAL_NONE and goal,
+            "favourite_sports": favourites(
+                options.get(CONF_SPORTS), options.get(CONF_SPORTS_KNOWN, []), self.sports, now.date(),
+                "training" in allowed,
+            ),
+            "weather": (entity_id := options.get(CONF_WEATHER)) and await self._async_weather(entity_id, kind, now),
+        }
+        if tone == TONE_COACH:
+            if kind in (REPORT_MORNING, REPORT_MANUAL):
+                advice["records_in_days"] = records(self._days, now.date(), allowed)
+            # Only to avoid starting the same way, and only if it held nothing that is no longer allowed.
+            if (last := self.memory.get("report")) and set(last.get("from") or CATEGORIES) <= allowed:
+                advice["previous_opening"] = last["text"][:120]
+        payload |= {key: value for key, value in advice.items() if value}
         insights = options.get(CONF_INSIGHTS, True)
         call: dict[str, Any] = {
             "task_name": f"Hygie {kind}",
             "instructions": build_instructions(
-                kind, payload, self.hass.config.language, insights
+                kind, payload, self.hass.config.language, insights, tone
             ),
         }
         if insights:
@@ -797,11 +830,38 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="empty_answer")
         self.memory["report"] = {
             "text": text, "kind": kind, "at": dt_util.utcnow().isoformat(), "insights": sentences,
+            "from": sorted(allowed),
         }
         self._save()
         self.async_update_listeners()
         if (entity_id := options.get(CONF_NOTIFY_ENTITY)) and kind in options.get(CONF_NOTIFY_REPORTS, NOTIFIED):
             await self._async_send(entity_id, text)
+
+    async def _async_weather(self, entity_id: str, kind: str, now: datetime) -> dict[str, Any] | None:
+        """The forecast that matters for this report. The name of the place never goes in."""
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        hourly = state.attributes.get("supported_features", 0) & WEATHER_HOURLY and kind != REPORT_WEEKLY
+        try:
+            async with asyncio.timeout(WEATHER_TIMEOUT):
+                answer = await self.hass.services.async_call(
+                    "weather", "get_forecasts", {"entity_id": entity_id, "type": "hourly" if hourly else "daily"},
+                    blocking=True, return_response=True,
+                )
+            found = forecast(
+                (answer or {}).get(entity_id, {}).get("forecast"), state.attributes, now,
+                hourly=bool(hourly), days=7 if kind == REPORT_WEEKLY else 2,
+            )
+        except Exception:  # noqa: BLE001 - a report without the weather is still a report
+            _LOGGER.debug("Weather unavailable", exc_info=True)
+            return None
+        sun = self.hass.states.get("sun.sun")
+        if found and sun and (sets := dt_util.parse_datetime(str(sun.attributes.get("next_setting")))):
+            # To the nearest half hour: enough to plan, too vague to tell where the person lives.
+            at = dt_util.as_local(sets) + timedelta(minutes=15)
+            found["dark_from_about"] = at.replace(minute=at.minute // 30 * 30).strftime("%H:%M")
+        return found
 
     def _phone(self, entity_id: str) -> tuple[str, dict[str, str]] | None:
         """The phone's own notify action, the only one that accepts a link, and the link to Garmin Connect."""

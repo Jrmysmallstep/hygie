@@ -172,7 +172,7 @@ async def test_config_flow(hass, person):
     options = await hass.config_entries.options.async_init(result["result"].entry_id)
     done = await hass.config_entries.options.async_configure(options["flow_id"],
         {"ai": {"categories": ["sleep"]}, "schedule": {"reports": ["weekly"], "morning_time": "07:30:00"},
-         "phone": {}, "bedroom": {}})
+         "phone": {}, "bedroom": {}, "coach": {}})
     assert done["type"] is FlowResultType.CREATE_ENTRY
     assert done["data"]["reports"] == ["weekly"] and done["data"]["morning_time"] == "07:30:00"
     assert done["data"]["morning_mode"] == "fixed" and done["data"]["wake_delay"] == 15
@@ -630,7 +630,7 @@ async def test_options_are_checked_and_keep_saved_values(hass, person):
         assert next(k for k in fields if k == "reports").description == {"suggested_value": ["evening"]}
         return await hass.config_entries.options.async_configure(flow["flow_id"], {
             "ai": {}, "schedule": {"reports": ["evening"], **schedule},
-            "phone": {"sync_nudge": schedule.get("midday_time") is None}, "bedroom": {}})
+            "phone": {"sync_nudge": schedule.get("midday_time") is None}, "bedroom": {}, "coach": {}})
 
     assert (await save(midday_time="10:59:00"))["errors"] == {"base": "midday_range"}
     assert (await save(midday_time="12:30:00", evening_time="22:30:00"))["errors"] == {"base": "evening_range"}
@@ -1051,3 +1051,158 @@ def test_a_night_found_again_has_its_own_length():
         day = {}
         set_night(day, *find_night([bed], [wake], wake.date(), total, dt_util.UTC))
         assert day == {"bed": bed.isoformat(), "wake": wake.isoformat(), "sleep": 480}
+
+
+def test_garmin_types_lead_to_the_right_sport():
+    from custom_components.hygie.sports import SPORTS, sport_of
+
+    for garmin, sport in {
+        "mountain_biking": "mountain_biking", "e_bike_mountain": "e_mountain_bike", "e_bike_fitness": "e_bike",
+        "road_biking": "road_cycling", "cycling": "road_cycling", "virtual_ride": "indoor_cycling",
+        "gravel_cycling": "gravel_cycling", "street_running": "running", "treadmill_running": "running",
+        "trail_running": "trail_running", "casual_walking": "walking", "hiking": "hiking", "snow_shoe_ws": "snowshoeing",
+        "strength_training": "strength_training", "lap_swimming": "swimming", "stand_up_paddleboarding_v2": "paddleboarding",
+        "windsurfing_v2": "windsurfing", "surfing_v2": "surfing", "kiteboarding_v2": "kitesurfing",
+        "resort_skiing": "alpine_skiing", "resort_snowboarding": "snowboarding", "skate_skiing_ws": "cross_country_skiing",
+        "backcountry_skiing": "ski_touring", "skating_ws": "ice_skating", "inline_skating": "skating",
+        "tennis_v2": "tennis", "table_tennis": "table_tennis", "padel": "padel", "indoor_climbing": "climbing",
+        "indoor_rowing": "indoor_rowing", "stair_climbing": "stair_climbing",
+    }.items():
+        assert sport_of(garmin) == sport, garmin
+        assert sport in SPORTS
+    for unknown in ("breathwork", "meditation", "hand_cycling", "motorcycling", "other", "pickleball", "racquetball"):
+        assert sport_of(unknown) is None, unknown
+
+
+def test_intensity_is_never_guessed():
+    from custom_components.hygie.analysis import Session
+
+    def rate(**known):
+        return Session("x", dt_util.utcnow(), 60, **known).intensity
+
+    assert rate() is None
+    assert [rate(aerobic_effect=e) for e in (1.5, 2.4, 3.2, 4.1)] == ["easy", "moderate", "demanding", "very demanding"]
+    assert rate(aerobic_effect=1.0, anaerobic_effect=3.5) == "demanding" and rate(load=220, aerobic_effect=2) == "very demanding"
+    assert [rate(load=value) for value in (20, 80, 150)] == ["easy", "moderate", "demanding"]
+
+
+def test_records_are_true_and_allowed():
+    from datetime import date
+
+    from custom_components.hygie.history import records
+
+    today = date(2026, 5, 31)
+
+    def days(now, *past):
+        values = [now, *past]
+        return {(today - timedelta(days=i)).isoformat(): {"sleep": v} for i, v in enumerate(values) if v is not None}
+
+    assert records(days(480, *[420] * 11, 500), today, {"sleep"}) == {"longest_night": 12}
+    assert records(days(480, *[420] * 5, 500, *[420] * 9), today, {"sleep"}) == {}  # beaten six days ago
+    assert records(days(300, *[420] * 9), today, {"sleep"}) == {"shortest_night": 9}
+    assert records(days(480, *[420] * 6), today, {"sleep"}) == {}  # too few nights
+    assert records(days(480, *[None] * 20, 420), today, {"sleep"}) == {}  # unknown nights are not beaten
+    assert records(days(480, *[420] * 11), today, {"heart"}) == {} and records({}, today, {"sleep"}) == {}
+
+
+def test_forecast_keeps_useful_hours_and_known_fields():
+    from custom_components.hygie.report import forecast
+
+    units = {"temperature_unit": "°C", "precipitation_unit": "mm", "wind_speed_unit": "km/h", "friendly_name": SECRET}
+    start = dt_util.parse_datetime("2026-05-10T00:00:00+00:00")
+    hours = [{"datetime": (start + timedelta(hours=i)).isoformat(), "condition": "rainy", "temperature": 8.0,
+              "precipitation_probability": 60, "wind_speed": 20, "place": SECRET} for i in range(48)]
+    morning = forecast(hours, units, start + timedelta(hours=9, minutes=20), hourly=True, days=2)
+    assert [line["at"] for line in morning["today"]] == ["10:00", "12:00", "14:00", "16:00", "18:00", "20:00"]
+    assert morning["today"][0] == {"at": "10:00", "sky": "rainy", "temperature": "8 °C", "chance_of_rain": "60 %", "wind": "20 km/h"}
+    assert list(forecast(hours, units, start + timedelta(hours=20), hourly=True, days=2)) == ["tomorrow"]
+    daily = [{"datetime": (start + timedelta(days=i)).isoformat(), "temperature": 20, "templow": 9} for i in range(10)]
+    assert [line["day"] for line in forecast(daily, units, start, hourly=False, days=2)["days"]] == ["Sunday", "Monday"]
+    for nonsense in (None, [], "x", [None, {}, {"datetime": "x"}]):
+        assert forecast(nonsense, units, start, hourly=True, days=2) is None
+
+
+@pytest.fixture
+def weather(hass):
+    """An hourly forecast whose name tells where the person lives."""
+    hass.states.async_set("weather.home", "rainy", {"friendly_name": SECRET, "supported_features": 2, "temperature_unit": "°C"})
+    hass.states.async_set("sun.sun", "above_horizon", {"next_setting": (dt_util.utcnow() + timedelta(hours=5)).isoformat()})
+    asked = []
+
+    async def forecasts(call):
+        asked.append(call.data["type"])
+        if hass.data.get("weather_fails"):
+            raise HomeAssistantError("offline")
+        now = dt_util.utcnow()
+        return {"weather.home": {"forecast": [
+            {"datetime": (now + timedelta(hours=i)).isoformat(), "condition": "pouring", "temperature": 7} for i in range(48)]}}
+
+    hass.services.async_register("weather", "get_forecasts", forecasts, supports_response=SupportsResponse.ONLY)
+    return asked
+
+
+async def write(hass, person, ai, **options):
+    entry = await setup(hass, person, reports=[], **options)
+    entry.runtime_data.set_ai_enabled(True)
+    await entry.runtime_data.async_generate_now()
+    return entry, ai[-1]["instructions"]
+
+
+async def test_coach_gets_sports_goal_and_weather(hass, person, ai, weather, freezer):
+    freezer.move_to("2026-05-10T17:00:00+00:00")
+    entry, prompt = await write(hass, person, ai, tone="coach", goal="improve", weather="weather.home", sports=["yoga", "Apnée"])
+    for wanted in ("warm", "goal is to improve", "why_this_effort", "high_readiness", '"yoga"', '"Apnée"', '"mountain_biking"',
+                   "days_since_last_time", "outdoor", "pouring", "dark_from_about"):
+        assert wanted in prompt, wanted
+    assert SECRET not in prompt and "no superlatives" not in prompt and "previous_opening\"" not in prompt
+    await entry.runtime_data.async_generate_now()
+    assert '"previous_opening": "Bonne nuit' in ai[-1]["instructions"]
+
+
+async def test_neutral_stays_the_default_and_weather_never_blocks(hass, person, ai, weather):
+    hass.data["weather_fails"] = True
+    _, prompt = await write(hass, person, ai, weather="weather.home")
+    assert "no superlatives" in prompt and "warm" not in prompt and "pouring" not in prompt and weather
+    assert "records_in_days" not in prompt and '"goal"' not in prompt
+
+
+async def test_sports_and_reasons_follow_the_allowed_data(hass, person, ai):
+    _, prompt = await write(hass, person, ai, categories=["sleep"], sports=["yoga"], sports_known=["mountain_biking"], tone="coach")
+    assert '"yoga"' in prompt and "mountain_biking" not in prompt and "high_readiness" not in prompt
+    assert "days_since_last_time" not in prompt
+
+
+async def test_sports_are_ticked_and_stay_removed(hass, person):
+    def ticked(form):
+        fields = form["data_schema"].schema["coach"].schema.schema
+        return next(key.description["suggested_value"] for key in fields if key == "sports")
+
+    entry = await setup(hass, person, reports=[])
+    flow = hass.config_entries.options
+    form = await flow.async_init(entry.entry_id)
+    assert ticked(form) == ["mountain_biking"]
+    parts = {"ai": {}, "schedule": {}, "phone": {}, "bedroom": {}}
+    done = await flow.async_configure(form["flow_id"], {**parts, "coach": {"sports": ["yoga", "  Ski   nautique ", "yoga"]}})
+    assert done["data"]["sports"] == ["yoga", "Ski nautique"] and done["data"]["sports_known"] == ["mountain_biking"]
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert ticked(await flow.async_init(entry.entry_id)) == ["yoga", "Ski nautique"]
+    # A sport started later is added, the removed one is not.
+    hass.states.async_set("sensor.garmin_connect_last_activities", 2,
+        {"last_activities": [activity(1, 60), activity(2, 3, activityType="lap_swimming")]})
+    await entry.runtime_data.async_refresh()
+    assert ticked(await flow.async_init(entry.entry_id)) == ["yoga", "Ski nautique", "swimming"]
+
+
+def test_every_choice_has_a_name():
+    import json
+    from pathlib import Path
+
+    from custom_components.hygie.const import GOALS, TONES
+    from custom_components.hygie.report import _GOAL, _TONE
+    from custom_components.hygie.sports import SPORTS
+
+    for lang in ("fr", "en"):
+        chosen = json.loads(Path(f"custom_components/hygie/translations/{lang}.json").read_text(encoding="utf-8"))["selector"]
+        assert list(chosen["sports"]["options"]) == list(SPORTS) and len(SPORTS) == 42
+        assert list(chosen["goal"]["options"]) == GOALS == ["none", *_GOAL[lang]]
+        assert list(chosen["tone"]["options"]) == TONES == list(_TONE[lang])

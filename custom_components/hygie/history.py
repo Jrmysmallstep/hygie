@@ -195,6 +195,35 @@ def missing_days(days: Mapping[str, Any], today: date, now: datetime) -> list[da
     return wanted
 
 
+# key: (what a high value means, what a low value means, AI category)
+_RECORDS = {
+    "sleep": ("longest_night", "shortest_night", "sleep"),
+    "sleep_score": ("best_sleep_score", "worst_sleep_score", "sleep"),
+    "hrv": ("highest_hrv", "lowest_hrv", "recovery"),
+    "rhr": ("highest_resting_heart_rate", "lowest_resting_heart_rate", "heart"),
+}
+RECORD_DAYS = 7
+
+
+def records(days: Mapping[str, Any], today: date, allowed: set[str]) -> dict[str, int]:
+    """What last night beat, and for how many days: an AI would make it up."""
+    result = {}
+    now = days.get(today.isoformat(), {})
+    for key, (high, low, category) in _RECORDS.items():
+        if category not in allowed or (value := now.get(key)) is None:
+            continue
+        past = [
+            (back, other) for back in range(1, HISTORY_DAYS)
+            if (other := days.get((today - timedelta(days=back)).isoformat(), {}).get(key)) is not None
+        ]
+        for name, reached in ((high, lambda other, v=value: other >= v), (low, lambda other, v=value: other <= v)):
+            before = next((i for i, (_, other) in enumerate(past) if reached(other)), len(past))
+            # Counted on nights that are really known, told in calendar days.
+            if before >= RECORD_DAYS:
+                result[name] = past[before][0] if before < len(past) else past[-1][0]
+    return result
+
+
 def public_history(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
     """The last four weeks, oldest first, for the card."""
     first = (today - timedelta(days=HISTORY_DAYS - 1)).isoformat()

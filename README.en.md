@@ -14,7 +14,7 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 
 **[Install](#installation)** · **[The card](#the-card)** · **[AI analysis](#ai-analysis-optional)** · **[Privacy](#privacy)** · **[Questions](#frequently-asked-questions)**
 
-> Version **1.2.4**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
+> Version **1.3.0**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
 
 ## What you see
 
@@ -168,6 +168,21 @@ Turn on the ones you want in **Hygie > Configure > Reports**:
 - **Midday and evening:** they always use readings less than an hour old. Otherwise they wait for a sync, one hour at midday and two in the evening, then they are dropped.
 - **Sleeping in:** no midday report while you are asleep, nor less than three hours after the morning one.
 
+### Tone and advice (optional)
+
+In **Hygie > Configure > Tone and advice**:
+
+| Setting | Effect |
+|---|---|
+| **Tone of the report** | **Neutral** (default): measured observations. **Coach**: a frank opinion and specific tips, with their reason |
+| **My goal** | Stay active, improve, or ease back into sport |
+| **My sports** | The list the AI picks its suggestions from: 42 sports, plus any you type |
+| **Weather** | A Home Assistant weather entity, to suggest a better slot or an indoor sport |
+
+- **Your sports are found automatically** in your ten latest Garmin sessions. A sport you remove stays removed; a sport you start is added.
+- **No made-up records:** "your longest night in 12 days" is worked out by Hygie, not by the AI. So is the intensity of each session.
+- **The suggested effort stays the limit**, whatever the tone and the goal. This is an instruction to the AI, which can be wrong: trust how you feel first.
+
 ### On your phone (optional)
 
 In **Hygie > Configure > Phone**, choose the device and tick the reports to receive. With no phone chosen, everything stays on the card.
@@ -188,6 +203,7 @@ The links to Garmin Connect need no special permission on the phone. They do nee
 - Nothing is sent to an AI while the switch is off.
 - You choose which categories are sent. **Weight, blood pressure and bedroom air are unticked by default.**
 - Your name, the names of your workouts, places and GPS tracks are never sent.
+- If you choose a weather entity, the AI receives the forecast and the time of nightfall to the nearest half hour, without the name of the place.
 - With an online service, the ticked data leaves your home and is subject to that provider's terms.
 - Other users of your Home Assistant can see these sensors, even if the card is hidden from them.
 

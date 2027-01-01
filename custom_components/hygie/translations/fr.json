@@ -56,6 +56,22 @@
               "insights": "Rédigées en même temps que le rapport, sans appel supplémentaire. Elles disparaissent après 18 heures."
             }
           },
+          "coach": {
+            "name": "Ton et conseils",
+            "description": "Ce qui guide l’IA quand elle vous conseille. Tout est facultatif.",
+            "data": {
+              "tone": "Ton du rapport",
+              "goal": "Mon objectif",
+              "sports": "Mes sports",
+              "weather": "Météo (facultatif)"
+            },
+            "data_description": {
+              "tone": "Neutre : des constats mesurés. Coach : un avis franc, des conseils précis, et des superlatifs seulement quand vos mesures le justifient.",
+              "goal": "L’effort conseillé par Hygie reste la limite, quel que soit l’objectif.",
+              "sports": "L’IA choisit ses suggestions dans cette liste. Les sports de vos dernières séances Garmin y sont déjà, et ceux que vous commencerez s’y ajouteront. Vous pouvez taper un sport absent de la liste.",
+              "weather": "Pour proposer un meilleur créneau ou un sport d’intérieur. Les prévisions et l’heure approximative de la nuit sont transmises à l’IA, jamais le nom du lieu."
+            }
+          },
           "schedule": {
             "name": "Rapports",
             "description": "Chaque rapport fait un appel à l’IA.",
@@ -142,6 +158,66 @@
       "options": {
         "fixed": "À heure fixe",
         "wake": "Après le réveil"
+      }
+    },
+    "tone": {
+      "options": {
+        "neutral": "Neutre",
+        "coach": "Coach"
+      }
+    },
+    "goal": {
+      "options": {
+        "none": "Aucun en particulier",
+        "stay_active": "Rester actif",
+        "improve": "Progresser",
+        "ease_back": "Reprendre en douceur"
+      }
+    },
+    "sports": {
+      "options": {
+        "walking": "Marche",
+        "hiking": "Randonnée",
+        "running": "Course à pied",
+        "trail_running": "Trail",
+        "road_cycling": "Vélo de route",
+        "mountain_biking": "VTT",
+        "gravel_cycling": "Gravel",
+        "e_bike": "Vélo électrique",
+        "e_mountain_bike": "VTT électrique",
+        "indoor_cycling": "Vélo d’intérieur",
+        "strength_training": "Musculation",
+        "hiit": "HIIT",
+        "crossfit": "CrossFit",
+        "elliptical": "Vélo elliptique",
+        "stair_climbing": "Simulateur d’escalier",
+        "indoor_rowing": "Rameur",
+        "yoga": "Yoga",
+        "pilates": "Pilates",
+        "dance": "Danse",
+        "swimming": "Natation",
+        "paddleboarding": "Paddle",
+        "surfing": "Surf",
+        "kitesurfing": "Kitesurf",
+        "windsurfing": "Planche à voile",
+        "sailing": "Voile",
+        "alpine_skiing": "Ski alpin",
+        "cross_country_skiing": "Ski de fond",
+        "ski_touring": "Ski de randonnée",
+        "snowboarding": "Snowboard",
+        "snowshoeing": "Raquettes",
+        "ice_skating": "Patin à glace",
+        "tennis": "Tennis",
+        "padel": "Padel",
+        "badminton": "Badminton",
+        "squash": "Squash",
+        "table_tennis": "Tennis de table",
+        "soccer": "Football",
+        "basketball": "Basketball",
+        "volleyball": "Volleyball",
+        "climbing": "Escalade",
+        "golf": "Golf",
+        "skating": "Roller et skateboard"
       }
     }
   },
