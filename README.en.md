@@ -14,7 +14,7 @@ Hygie brings the readings from your watch and scale into a single card, tells yo
 
 **[Install](#installation)** · **[The card](#the-card)** · **[AI analysis](#ai-analysis-optional)** · **[Privacy](#privacy)** · **[Questions](#frequently-asked-questions)**
 
-> Version **1.4.0**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
+> Version **1.4.1**. Community project, not affiliated with Garmin, Withings, Google or Home Assistant. The pictures show sample data.
 
 ## What you see
 

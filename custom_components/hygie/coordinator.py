@@ -30,7 +30,7 @@ from .const import (
 from .history import (
     BEDROOM, DAY_VERSION, HISTORY_DAYS, USUAL, add_battery, announced_night, bedroom, compared_with_usual, find_night,
     has_event, merge_day, missing_days, night_averages, night_minutes, parse_day, parse_stages, public_history,
-    recent_events, records, regularity, set_night, trends, with_sessions,
+    recent_events, records, regularity, set_night, settle_sleep, time_slept, trends, with_sessions,
 )
 from .outing import describe, for_ai, latest, parse_outings, remember, route_of
 from .report import build_data, build_instructions, build_structure, forecast, parse_answer, parse_outing
@@ -161,6 +161,14 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                     number, unit = number * _MINUTES[unit], "min"
                 value = round(number, 1)
             self._values[key], self._units[key] = value, unit
+        # Garmin's "sleep duration" starts at midnight: only the total holds the whole night.
+        slept = self._values.get("total_sleep_duration") or sum(
+            value for key in ("deep_sleep", "light_sleep", "rem_sleep")
+            if isinstance(value := self._values.get(key), int | float)
+        )
+        self._values.pop("sleep_duration", None)
+        if isinstance(slept, int | float) and slept > 0:
+            self._values["sleep_duration"], self._units["sleep_duration"] = slept, "min"
         self._drop_stale_weight(sources)
 
     def _drop_stale_weight(self, sources: dict[str, str]) -> None:
@@ -385,8 +393,14 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             found["nap"] = round(nap)
             if day.get("nap") != found["nap"]:
                 day.pop("read", None)
-        if any(day.get(key) != value for key, value in found.items()):
-            day.update(found)
+        before = dict(day)
+        day.update(found)
+        if slept and (minutes := self._values.get("sleep_duration")):
+            heard = {**day, "slept": [dt_util.as_utc(slept).isoformat(), minutes]}
+            settle_sleep(heard)
+            if heard.get("sleep") == round(minutes):
+                day |= {"sleep": heard["sleep"], "slept": heard["slept"]}
+        if day != before:
             self._save()
 
     @callback
@@ -494,14 +508,18 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
             self.async_update_listeners()
 
     async def _async_restore_nights(self, sources: dict[str, str]) -> None:
-        """Find lost bed and wake times again: Garmin gives them since 3.3, the sleep sensors said them once."""
+        """Find lost bed and wake times again, and the time really slept.
+
+        Garmin gives them since 3.3; before that, the sleep sensors said the times once.
+        """
         today, tz = dt_util.now().date(), dt_util.get_default_time_zone()
         by_date = self.hass.services.has_service(GARMIN, "get_sleep_data")
-        level = 2 if by_date else 1
+        level = 3 if by_date else 1
         lost = [
             day for back in range(1, HISTORY_DAYS if by_date else SENSOR_DAYS)
             if (known := self._days.get((day := today - timedelta(days=back)).isoformat()))
-            and known.get("asleep") and "bed" not in known and known.get("asked", 0) < level
+            and (known.get("asleep") if "bed" not in known else by_date and "slept" not in known)
+            and known.get("asked", 0) < level
         ]
         if not lost:
             return
@@ -516,8 +534,13 @@ class HygieCoordinator(DataUpdateCoordinator[HygieData]):
                 for index, day in enumerate(lost):
                     if index:
                         await asyncio.sleep(DAY_PAUSE)
-                    beds, wakes = announced_night(await self._async_sleep_data(entity_id, day.isoformat()))
-                    keep(day, find_night(beds, wakes, day, self._days[day.isoformat()]["asleep"], tz))
+                    answer, known = await self._async_sleep_data(entity_id, day.isoformat()), self._days[day.isoformat()]
+                    beds, wakes = announced_night(answer)
+                    if "bed" not in known:
+                        keep(day, find_night(beds, wakes, day, known["asleep"], tz))
+                    if beds and (minutes := time_slept(parse_stages(answer))):
+                        known["slept"] = [dt_util.as_utc(beds[0]).isoformat(), minutes]
+                        settle_sleep(known)
                     answered.append(day)
             except Exception as err:  # noqa: BLE001 - asked again with the next reading
                 _LOGGER.info("Past nights are not available yet: %s", err)

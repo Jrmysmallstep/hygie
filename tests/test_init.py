@@ -1375,3 +1375,63 @@ async def test_the_button_catches_up_once_and_an_indoor_session_is_not_an_outing
     show(gym, ride(1, 8, 20, 300, 60, 150), points=[])
     await refresh(hass, entry)
     assert len(ai) == 3 and "outing" not in ai[2]["structure"] and outing(hass)["analysis"] == "Belle sortie."
+
+
+# --- time slept, as Garmin counts it ---
+
+async def test_a_night_started_before_midnight_counts_whole(hass, person, ai, freezer):
+    """Garmin's "sleep duration" starts at midnight; invented night, 22:00 to 04:00 with 15 minutes awake."""
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-05-10T06:00:00+00:00")
+    registry, garmin = er.async_get(hass), hass.config_entries.async_entries("garmin_connect")[0]
+    for key, value in {"bedtime": "2026-05-09T22:00:00+00:00", "wake_time": "2026-05-10T04:00:00+00:00",
+                       "sleep_duration": 232, "total_sleep_duration": 345, "deep_sleep": 100, "light_sleep": 200,
+                       "rem_sleep": 45, "awake_sleep": 15}.items():
+        reg = registry.async_get_or_create("sensor", "garmin_connect", key, suggested_object_id=f"garmin_connect_{key}",
+                                           config_entry=garmin, translation_key=key)
+        number = {"device_class": "duration", "unit_of_measurement": "min"} if isinstance(value, int) else {}
+        hass.states.async_set(reg.entity_id, value, number)
+    entry = await setup(hass, person, reports=[])
+    coordinator = entry.runtime_data
+    today = next(d for d in hass.states.get("sensor.hygie_alex_form_of_the_day").attributes["history"] if d["d"] == "2026-05-10")
+    assert today["sleep"] == 345 and "slept" not in today
+    coordinator.set_ai_enabled(True)
+    await hass.services.async_call("button", "press", {"entity_id": "button.hygie_alex_write_a_report"}, blocking=True)
+    assert "5 h 45" in ai[0]["instructions"] and "3 h 52" not in ai[0]["instructions"]
+    # Garmin's own list of the day, read later, counts the time in bed: the time slept stays.
+    from custom_components.hygie.history import merge_day
+
+    day = coordinator._days["2026-05-10"]
+    merge_day(day, {"bed": today["bed"], "wake": today["wake"], "sleep": 360, "events": []})
+    assert day["sleep"] == 345
+    # Without the total, the stages make it.
+    hass.states.async_set("sensor.garmin_connect_total_sleep_duration", "unknown")
+    hass.states.async_set("sensor.garmin_connect_rem_sleep", 40, {"device_class": "duration", "unit_of_measurement": "min"})
+    await refresh(hass, entry)
+    assert coordinator._values["sleep_duration"] == 340
+
+
+async def test_past_nights_are_read_once_for_the_time_slept(hass, person, freezer):
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-05-11T20:00:00+00:00")
+    asked, awake = [], {"start": "2026-05-10T01:00:00+00:00", "end": "2026-05-10T01:20:00+00:00", "stage": "awake"}
+    night = {"sleep_start": BED, "sleep_end": WAKE, "stages": [
+        {"start": BED, "end": awake["start"], "stage": "deep"}, awake, {"start": awake["end"], "end": WAKE, "stage": "light"}]}
+
+    async def sleep_data(call):
+        asked.append(str(call.data["date"]))
+        return night
+
+    hass.services.async_register("garmin_connect", "get_sleep_data", sleep_data, supports_response=SupportsResponse.ONLY)
+    entry = await setup(hass, person, reports=[])
+    coordinator = entry.runtime_data
+    coordinator._days.update({
+        "2026-05-10": {"bed": BED, "wake": WAKE, "sleep": 450},
+        "2026-05-09": {"bed": "2026-05-08T23:00:00+00:00", "wake": "2026-05-09T06:00:00+00:00", "sleep": 420},
+    })
+    with patch("custom_components.hygie.coordinator.DAY_PAUSE", 0):
+        for _ in range(2):
+            await coordinator._async_restore_nights(coordinator.data.sources)
+    assert coordinator._days["2026-05-10"]["sleep"] == 430
+    assert coordinator._days["2026-05-09"]["sleep"] == 420  # the answer was for another night
+    assert sorted(asked) == ["2026-05-09", "2026-05-10"]

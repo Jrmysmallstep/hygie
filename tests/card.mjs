@@ -21,7 +21,7 @@ const garmin = {
   last_synced: [new Date(NOW - 26 * 36e5).toISOString()], body_battery_most_recent: [58], body_battery_charged: [61], body_battery_drained: [42], training_readiness: [64],
   sleep_score: [58, {qualifier: 'POOR', restlessness_qualifier: 'good'}], hrv_status: ['balanced'], recovery_time: [18, u('h')], total_steps: [8420], daily_step_goal: [9500], total_distance: [6350, u('m')],
   active_calories: [612], total_intensity_minutes: [35], intensity_goal: [150], resting_heart_rate: [52], last_7_days_avg_resting_heart_rate: [53], latest_heart_rate: [68], min_heart_rate: [48], max_heart_rate: [142],
-  latest_spo2: [96], lowest_spo2: [91], latest_respiration: [14], systolic_blood_pressure: [121], diastolic_blood_pressure: [78], vascular_age: [38], pulse_wave_velocity: [7.1], sleep_duration: [437], sleep_need: [480],
+  latest_spo2: [96], lowest_spo2: [91], latest_respiration: [14], systolic_blood_pressure: [121], diastolic_blood_pressure: [78], vascular_age: [38], pulse_wave_velocity: [7.1], total_sleep_duration: [437], sleep_duration: [244], sleep_need: [480],
   avg_sleep_heart_rate: [54], sleep_body_battery_change: [52], deep_sleep: [82], light_sleep: [251], rem_sleep: [104], awake_sleep: [19], avg_stress_level: [31], stress_qualifier: ['very_stressful'],
   rest_stress_duration: [540], low_stress_duration: [265], medium_stress_duration: [120], high_stress_duration: [35], training_status: ['productive'], hrv_last_night_avg: [58], hrv_weekly_avg: [56],
   hrv_baseline: [50, {balancedLow: 50, balancedUpper: 66}], vo2_max: [47], endurance_score: [6120], hill_score: [58], weight: [76.4, {...u('kg'), measurement_time: new Date(NOW - 864e5).toISOString()}], fat_ratio: [18.2], muscle_mass: [59.1, u('kg')],
@@ -145,6 +145,14 @@ text = words(await trip({type: 'trail_running', speed: 10, comparison: {kind: 's
 text = words(await trip({}, {lang: 'en', more: {config: {unit_system: {length: 'mi'}}}})); assert.match(text, /15\.3 mi/); assert.match(text, /1,772 ft/); assert.match(text, /10\.2 mi\/h/); assert.match(text, /your 4 similar outings/); assert.doesNotMatch(text, /sortie/);
 assert.doesNotMatch(words(await trip({}, {config: {hide: ['heart_rate']}})), /bpm|zone/i);
 assert.doesNotMatch(await trip({}, {change: {'switch.ai': {...states['switch.ai'], state: 'off'}}}), /class="ana"/);
+
+// The whole night counts, not only what follows midnight; the AI's sentence goes when a newer night is on display.
+const slept = async change => words(await draw('fr', {}, change, {sections: ['sommeil']})), said = at => ({'sensor.report': {state: new Date(at).toISOString(), attributes: {kind: 'evening', text: 'OK', insights: {sleep: 'NUITCOURTE'}}, last_updated: '1'}});
+const woke = at => ({'sensor.g_wake_time': {...states['sensor.g_wake_time'], state: at}}), justNow = Date.now(), up = new Date(justNow - 2000).toISOString();
+text = await slept({...said(justNow - 1000), ...woke(up)}); assert.match(text, /Durée 7 h 17/); assert.doesNotMatch(text, /4 h 04/); assert.match(text, /NUITCOURTE/);
+assert.doesNotMatch(await slept({...said(justNow - 3000), ...woke(up)}), /NUITCOURTE/); assert.doesNotMatch(await slept({...said(justNow - 864e5), ...woke('unknown')}), /NUITCOURTE/);
+const noTotal = {...states['sensor.g_total_sleep_duration'], state: 'unknown'}, sumOf = ['deep_sleep', 'light_sleep', 'rem_sleep'].reduce((n, k) => n + garmin[k][0], 0);
+assert.match(await slept({'sensor.g_total_sleep_duration': noTotal}), new RegExp(`Durée ${Math.floor(sumOf / 60)} h ${String(sumOf % 60).padStart(2, '0')}`));
 
 // Ages: together in the heart block with an arrow, in the training block when there is no heart block.
 const ages = async (sections, step = 7, more = {}) => draw('fr', {callWS: async q => q.type.startsWith('history') ? callWS(q) : weighed(step)(q)}, more, {sections}), arrows = h => [...h.matchAll(/mdi:(arrow-top-right|arrow-bottom-right|minus)"/g)].map(m => m[1]);

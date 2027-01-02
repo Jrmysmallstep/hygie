@@ -106,12 +106,28 @@ def merge_day(known: dict[str, Any], new: Mapping[str, Any]) -> None:
         for key in ("bed", "wake", "sleep", "gain", "room", "humid"):
             known.pop(key, None)
     known.update(new)
+    settle_sleep(known)
 
 
 def set_night(day: dict[str, Any], bed: datetime, wake: datetime) -> None:
     """A night found again."""
     day["bed"], day["wake"] = bed.astimezone(UTC).isoformat(), wake.astimezone(UTC).isoformat()
     day["sleep"] = night_minutes(day)
+
+
+def settle_sleep(day: dict[str, Any]) -> None:
+    """Count the time slept, as Garmin does, and not the time in bed, once it is known for this very night."""
+    if not (slept := day.get("slept")) or not (length := night_minutes(day)):
+        return
+    bed, minutes = slept
+    apart = abs((datetime.fromisoformat(bed) - datetime.fromisoformat(day["bed"])).total_seconds())
+    if apart <= 1800 and length / 2 <= minutes <= length + 5:
+        day["sleep"] = round(minutes)
+
+
+def time_slept(stages: Iterable[list[Any]]) -> int:
+    """Minutes asleep in the stages of a night."""
+    return round(sum(end - start for start, end, stage in stages if stage != "awake") / 60)
 
 
 def find_night(
@@ -227,7 +243,7 @@ def records(days: Mapping[str, Any], today: date, allowed: set[str]) -> dict[str
 def public_history(days: Mapping[str, Any], today: date) -> list[dict[str, Any]]:
     """The last four weeks, oldest first, for the card."""
     first = (today - timedelta(days=HISTORY_DAYS - 1)).isoformat()
-    hidden = ("events", "read", "v", "asked", "asleep")
+    hidden = ("events", "read", "v", "asked", "asleep", "slept")
     return [
         {"d": key, **{k: v for k, v in days[key].items() if k not in hidden}}
         for key in sorted(days)
